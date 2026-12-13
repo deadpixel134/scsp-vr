@@ -299,6 +299,7 @@ internal sealed class MainThreadSampler
     private int _stereoContinuousFrameCount;
     private bool _stereoContinuousFailed;
     private bool _stereoOutputValidated;
+    private LiveCopyGate _liveCopyGate;
     private long _nextStereoValidationMilliseconds;
     private long _stereoFrozenUntilMilliseconds;
     private bool _stereoNaturalRenderArmed;
@@ -1752,6 +1753,7 @@ internal sealed class MainThreadSampler
             _stereoContinuousFrameCount = 0;
             _stereoContinuousFailed = false;
             _stereoOutputValidated = false;
+            _liveCopyGate = default;
             _nextStereoValidationMilliseconds = 0;
             _stereoFrozenUntilMilliseconds = 0;
             _stereoNaturalRenderArmed = false;
@@ -3771,7 +3773,8 @@ internal sealed class MainThreadSampler
                     BootstrapVersion = RuntimeProbe.BootstrapVersion,
                     ProcessId = Environment.ProcessId,
                     Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
-                    Reason = "The live VR origin was captured once for this stereo generation; subsequent game-camera path and angle changes do not move the VR viewpoint."
+                    Reason = FormattableString.Invariant(
+                        $"Live camera origin for this generation. Position ({_liveSixDofAnchorPosition.X:F3}, {_liveSixDofAnchorPosition.Y:F3}, {_liveSixDofAnchorPosition.Z:F3}), rotation ({_liveSixDofAnchorRotation.X:F4}, {_liveSixDofAnchorRotation.Y:F4}, {_liveSixDofAnchorRotation.Z:F4}, {_liveSixDofAnchorRotation.W:F4}).")
                 });
             }
             TrackingVector3 navigationBasePosition = default;
@@ -4271,7 +4274,10 @@ internal sealed class MainThreadSampler
             D3D12DeviceCapture.PresentationGeneration,
             requiresDynamicUi: _m6NonLiveWorldSurfaceEligible,
             renderState: _stereoNaturalRenderState,
-            usesWorldSpace: _stereoNaturalRenderUsesWorldSpace);
+            usesWorldSpace: _stereoNaturalRenderUsesWorldSpace,
+            allowPrefetch: _liveCopyGate.Observe(
+                Environment.TickCount64, IsLiveScene(_stereoPumpScene),
+                _m6NonLiveWorldSurfaceEligible || _stereoGenerationRequiresDynamicUi));
         _stereoNaturalRenderState = null;
         _stereoNaturalRenderUsesWorldSpace = false;
         StereoPerformanceTelemetry.RecordStereoPublish();

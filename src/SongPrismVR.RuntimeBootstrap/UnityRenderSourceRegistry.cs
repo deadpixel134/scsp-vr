@@ -42,7 +42,8 @@ internal sealed class D3D11StereoTextureLease : IDisposable
         bool requiresDynamicUi,
         IntPtr uiWorldTexture,
         OpenXrStereoStateSnapshot? renderState,
-        bool usesWorldSpace)
+        bool usesWorldSpace,
+        bool allowPrefetch)
     {
         _leftTexture = leftTexture;
         _rightTexture = rightTexture;
@@ -53,6 +54,7 @@ internal sealed class D3D11StereoTextureLease : IDisposable
         _uiWorldTexture = uiWorldTexture;
         RenderState = renderState;
         UsesWorldSpace = usesWorldSpace;
+        AllowPrefetch = allowPrefetch;
     }
 
     public IntPtr LeftTexture => Volatile.Read(ref _leftTexture);
@@ -72,6 +74,7 @@ internal sealed class D3D11StereoTextureLease : IDisposable
     public OpenXrStereoStateSnapshot? RenderState { get; }
 
     public bool UsesWorldSpace { get; }
+    public bool AllowPrefetch { get; }
 
     public void Dispose()
     {
@@ -106,6 +109,7 @@ internal static class UnityRenderSourceRegistry
     private static IntPtr _stereoUiWorldTexture;
     private static OpenXrStereoStateSnapshot? _stereoRenderState;
     private static bool _stereoUsesWorldSpace;
+    private static bool _stereoAllowPrefetch;
     private static readonly Dictionary<IntPtr, int> StereoLeaseCounts = new();
 
     public static void UpdateLiveWorldTexture(IntPtr texture, string sourceName)
@@ -268,7 +272,8 @@ internal static class UnityRenderSourceRegistry
         long presentationGeneration = 0,
         bool requiresDynamicUi = false,
         OpenXrStereoStateSnapshot? renderState = null,
-        bool usesWorldSpace = false)
+        bool usesWorldSpace = false,
+        bool allowPrefetch = false)
     {
         if (leftTexture == IntPtr.Zero || rightTexture == IntPtr.Zero)
         {
@@ -354,6 +359,7 @@ internal static class UnityRenderSourceRegistry
             _stereoUiWorldTexture = uiWorldTexture;
             _stereoRenderState = renderState;
             _stereoUsesWorldSpace = usesWorldSpace;
+            _stereoAllowPrefetch = allowPrefetch;
             if (previousLeft != IntPtr.Zero)
             {
                 _ = Marshal.Release(previousLeft);
@@ -402,7 +408,8 @@ internal static class UnityRenderSourceRegistry
                 _stereoRequiresDynamicUi,
                 _stereoUiWorldTexture,
                 _stereoRenderState,
-                _stereoUsesWorldSpace);
+                _stereoUsesWorldSpace,
+                _stereoAllowPrefetch);
         }
     }
 
@@ -481,6 +488,7 @@ internal static class UnityRenderSourceRegistry
             _stereoUiWorldTexture = IntPtr.Zero;
             _stereoRenderState = null;
             _stereoUsesWorldSpace = false;
+            _stereoAllowPrefetch = false;
         }
 
         _ = Marshal.Release(previousLeft);
@@ -577,6 +585,7 @@ internal static class UnityRenderSourceRegistry
             _stereoUiWorldTexture = IntPtr.Zero;
             _stereoRenderState = null;
             _stereoUsesWorldSpace = false;
+            _stereoAllowPrefetch = false;
             if (previousLeft != IntPtr.Zero)
             {
                 _ = Marshal.Release(previousLeft);

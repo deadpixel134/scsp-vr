@@ -3,6 +3,7 @@ using System.Text.Json;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Live copies wait for stable stereo after transitions", StableCopyTests),
     ("Logging resets once and keeps other files", LoggingMigration),
     ("Logging retries a locked log", LoggingLocked),
     ("Transition takes priority", TransitionTakesPriority),
@@ -1479,6 +1480,24 @@ static void Near(float expected, float actual, float tolerance = 0.0001f)
     {
         throw new InvalidOperationException($"Expected {expected}, got {actual}.");
     }
+}
+
+static void StableCopyTests()
+{
+    LiveCopyGate gate = default;
+    for (int i = 0; i < 2_000; i += 100)
+        Equal(false, gate.Observe(i, true, false));
+    Equal(true, gate.Observe(2_000, true, false));
+    Equal(false, gate.Observe(2_750, true, false));
+    for (int i = 3_000; i < 4_900; i += 250)
+        gate.Observe(i, true, false);
+    Equal(true, gate.Observe(4_900, true, false));
+    Equal(false, gate.Observe(4_901, true, true));
+    Equal(false, gate.Observe(4_902, true, false));
+    Equal(false, gate.Observe(5_000, false, false));
+    Equal(false, gate.Observe(1, true, false));
+    gate = default;
+    Equal(false, gate.Observe(8_000, true, false));
 }
 
 static void LoggingMigration()
