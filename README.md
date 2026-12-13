@@ -102,14 +102,14 @@ Selecting the left hand for movement assigns turning to the right stick. Default
 
 ### Localify frame cap in 3D live shows
 
-**With the v0.1.6 ZIP, raising Localify’s `maxFps` from 60 to 120 changed the rate of new stereo pairs by less than 1%.** If you use Localify, close the game before editing `maxFps` in `scsp-config.json`. This also affects desktop play. Set it back to `60` to restore the 60 FPS cap.
+**In tests with the v0.1.7 optimization, raising Localify’s `maxFps` from 60 to 120 increased new stereo pairs per second by about 66% with the hand panel closed and 34% with it open.** The mod leaves this setting unchanged. If you use Localify, close the game before editing `maxFps` in `scsp-config.json`. This also affects desktop play. Set it back to `60` to restore the 60 FPS cap.
 
 | Build | Hand panel hidden | Hand panel visible |
 |---|---:|---:|
 | v0.1.6 ZIP | 57.28 → 57.78 | 56.72 → 56.97 |
-| Unreleased test build | 59.78 → 99.55 | 59.59 → 79.70 |
+| v0.1.7 pre-release test | 59.78 → 99.55 | 59.59 → 79.70 |
 
-Values show **new stereo pairs per second** at `maxFps` **60 → 120**. The test build changes when the mod copies the two eye images. The v0.1.6 ZIP does not include that change. The mod submitted about 120 frames/s in every run, including repeats. We measured the same close-up of *Wandering Dream Chaser* in XR-Toolkit at a virtual 120 Hz, 1200×1200 per eye, without continuous capture during the sample (Ryzen 7 5800X / RTX 5070 Ti). Actual headset performance can vary.
+Values show **new stereo pairs per second** at `maxFps` **60 → 120**. Starting with v0.1.7, once both eyes update reliably in 3D Live, the mod copies the next stereo pair while waiting for the next XR frame. The mod submitted about 120 frames/s in every run, including repeats. We measured the same close-up of *Wandering Dream Chaser* in XR-Toolkit at a virtual 120 Hz, 1200×1200 per eye, without continuous capture during the sample (Ryzen 7 5800X / RTX 5070 Ti). Actual headset performance can vary.
 
 We counted new pairs when both eyes supplied a new image to OpenXR. Logging was enabled. The samples lasted about 16 seconds with the panel hidden and 11 seconds with it visible.
 

@@ -777,6 +777,7 @@ internal static class D3D12OpenXrPanelRuntime
         IntPtr projectionLayersPointer = IntPtr.Zero;
         EyeConsumerResources? eyeResources = null;
         PendingEyeCopy? pendingEyeCopy = null;
+        bool prefetchEnabled = true;
         bool eyeConsumerDisabled = false;
         DateTimeOffset nextControllerFailureUtc = DateTimeOffset.MinValue;
         DateTimeOffset nextHandPanelCopyFailureUtc = DateTimeOffset.MinValue;
@@ -1349,15 +1350,19 @@ internal static class D3D12OpenXrPanelRuntime
                     LayerCount = submittedLayerCount,
                     Layers = submittedLayers
                 };
-                Append("d3d12-openxr-panel-end-frame-enter", null, new()
+                // Keep a periodic success sample. Errors below are never sampled.
+                if (RuntimeProbe.LoggingEnabled && frames % 120 == 0)
                 {
-                    ["frameIndex"] = frames,
-                    ["shouldRender"] = frameShouldRender,
-                    ["acquireResult"] = acquireResult,
-                    ["waitImageResult"] = waitImageResult,
-                    ["releaseImageResult"] = releaseImageResult,
-                    ["acquiredIndex"] = acquiredIndex
-                });
+                    Append("d3d12-openxr-panel-end-frame-enter", null, new()
+                    {
+                        ["frameIndex"] = frames,
+                        ["shouldRender"] = frameShouldRender,
+                        ["acquireResult"] = acquireResult,
+                        ["waitImageResult"] = waitImageResult,
+                        ["releaseImageResult"] = releaseImageResult,
+                        ["acquiredIndex"] = acquiredIndex
+                    });
+                }
                 frameResult = endFrame(session, ref frameEndInfo);
                 if (bindingRetired)
                 {
@@ -1398,6 +1403,24 @@ internal static class D3D12OpenXrPanelRuntime
                         ["endFrameResult"] = frameResult
                     });
                 }
+                // EndFrame has consumed the released images. Overlap only the
+                // next copy with WaitFrame, retaining its lease until fenced.
+                // The actual projection always uses the next frame's views.
+                if (prefetchEnabled && stereoLayerReady && !stereoUiLayerReady &&
+                    stereoSequence != 0 && pendingEyeCopy is null && !eyeConsumerDisabled)
+                {
+                    try
+                    {
+                        TryQueueStereoCopy(loader, session, presentationGeneration,
+                            gameSwapChain, panel, acquireImage, waitImage, releaseImage,
+                            ref eyeResources, ref pendingEyeCopy, stereoSequence);
+                    }
+                    catch (Exception exception)
+                    {
+                        prefetchEnabled = false;
+                        Append("d3d12-stereo-prefetch-disabled", exception);
+                    }
+                }
                 frames++;
             }
 
@@ -1410,6 +1433,12 @@ internal static class D3D12OpenXrPanelRuntime
         }
         finally
         {
+            // Only terminal requests own releasable images. Leave any
+            // unconfirmed work on the existing conservative retention path.
+            if (pendingEyeCopy is not null && TryRetireOnExit(pendingEyeCopy))
+            {
+                pendingEyeCopy = null;
+            }
             if (pendingEyeCopy is null)
             {
                 eyeResources?.Dispose();
@@ -1705,23 +1734,34 @@ internal static class D3D12OpenXrPanelRuntime
         sequence = 0;
         frameFenceValue = 0;
 
+        if (pendingEyeCopy is null && !TryQueueStereoCopy(
+            loader, session, presentationGeneration, gameSwapChain, panel,
+            acquireImage, waitImage, releaseImage, ref eyeResources, ref pendingEyeCopy,
+            afterSequence: 0))
+        {
+            return false;
+        }
+        return TryCompletePendingEyeCopy(
+            presentationGeneration, viewSpace, views, panel,
+            projectionViewsPointer, projectionLayerPointer, uiLayerPointer,
+            ref pendingEyeCopy, out uiLayerReady, out panelImageReserved,
+            out sequence, out frameFenceValue);
+    }
+
+    private static bool TryQueueStereoCopy(
+        IntPtr loader, IntPtr session, long presentationGeneration,
+        IntPtr gameSwapChain, PanelResources panel,
+        AcquireSwapchainImageDelegate acquireImage,
+        WaitSwapchainImageDelegate waitImage,
+        ReleaseSwapchainImageDelegate releaseImage,
+        ref EyeConsumerResources? eyeResources, ref PendingEyeCopy? pendingEyeCopy,
+        ulong afterSequence)
+    {
+        ulong sequence = 0;
         if (pendingEyeCopy is not null)
         {
-            return TryCompletePendingEyeCopy(
-                presentationGeneration,
-                viewSpace,
-                views,
-                panel,
-                projectionViewsPointer,
-                projectionLayerPointer,
-                uiLayerPointer,
-                ref pendingEyeCopy,
-                out uiLayerReady,
-                out panelImageReserved,
-                out sequence,
-                out frameFenceValue);
+            return false;
         }
-
         if (!UnityD3D12InterfaceProbe.IsEyeCopyBridgeReady(presentationGeneration))
         {
             return false;
@@ -1732,6 +1772,14 @@ internal static class D3D12OpenXrPanelRuntime
         if (source is null || source.PresentationGeneration != presentationGeneration)
         {
             source?.Dispose();
+            return false;
+        }
+        // Never queue the same pair speculatively. UI composition and
+        // swapchain replacement belong to the regular in-frame path.
+        if (afterSequence != 0 && (!source.AllowPrefetch || source.RequiresDynamicUi ||
+            source.Sequence <= 0 || (ulong)source.Sequence <= afterSequence))
+        {
+            source.Dispose();
             return false;
         }
         if (source.RequiresDynamicUi && source.UiWorldTexture == IntPtr.Zero)
@@ -1757,6 +1805,12 @@ internal static class D3D12OpenXrPanelRuntime
                     "Published stereo resources do not have matching D3D12 descriptions.");
             }
 
+            if (afterSequence != 0 &&
+                (eyeResources is null || !eyeResources.Matches(leftDescription)))
+            {
+                source.Dispose();
+                return false;
+            }
             EnsureEyeConsumerResources(
                 loader,
                 session,
@@ -1867,19 +1921,7 @@ internal static class D3D12OpenXrPanelRuntime
             rightAcquired = false;
             uiAcquired = false;
 
-            return TryCompletePendingEyeCopy(
-                presentationGeneration,
-                viewSpace,
-                views,
-                panel,
-                projectionViewsPointer,
-                projectionLayerPointer,
-                uiLayerPointer,
-                ref pendingEyeCopy,
-                out uiLayerReady,
-                out panelImageReserved,
-                out sequence,
-                out frameFenceValue);
+            return true;
         }
         finally
         {
@@ -1906,6 +1948,33 @@ internal static class D3D12OpenXrPanelRuntime
                 source?.Dispose();
             }
         }
+    }
+
+    private static bool TryRetireOnExit(PendingEyeCopy pending)
+    {
+        long start = Environment.TickCount64;
+        bool triedCancel = false;
+        while (UnityD3D12InterfaceProbe.TryPollEyeCopy(out D3D12EyeCopyStatus status) &&
+            status.PresentationGeneration == pending.PresentationGeneration &&
+            status.Sequence == pending.Sequence)
+        {
+            if (status.IsCompleted || status.IsFailed || status.IsCanceled)
+            {
+                pending.ReleaseAfterTerminal();
+                return true;
+            }
+            if (!status.IsPending || Environment.TickCount64 - start >= 40)
+            {
+                break;
+            }
+            if (status.State == 1 && !triedCancel)
+            {
+                triedCancel = true;
+                UnityD3D12InterfaceProbe.TryCancelEyeCopy(pending.PresentationGeneration, pending.Sequence);
+            }
+            Thread.Sleep(1);
+        }
+        return false;
     }
 
     private static void DrainPendingEyeCopyBeforeRelease(

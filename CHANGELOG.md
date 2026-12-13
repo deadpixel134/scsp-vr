@@ -1,5 +1,10 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.7 — 2026-12-14
+
+- Overlap stereo copies with the wait for the next XR frame once 3D Live delivers complete pairs consistently. Keep the existing synchronization path during transitions and when the source changes.
+- Reduce routine diagnostics in the rendering path. Localify frame limits and existing user settings stay unchanged.
+
 ## 0.1.6 — 2026-12-13
 
 - Added a Logs tab and a folder shortcut. Runtime, scene and updater logs are off by default. First launch removes only recognized old mod logs once and keeps captures and settings.
