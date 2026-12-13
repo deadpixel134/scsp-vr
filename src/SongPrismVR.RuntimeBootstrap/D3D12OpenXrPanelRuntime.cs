@@ -3018,6 +3018,7 @@ internal static class D3D12OpenXrPanelRuntime
 
     private static void Append(string eventName, Exception? exception, Dictionary<string, object>? fields = null)
     {
+        if (!RuntimeProbe.LoggingEnabled) return;
         try
         {
             Dictionary<string, object?> record = new()

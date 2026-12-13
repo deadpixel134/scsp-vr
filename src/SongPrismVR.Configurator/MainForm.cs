@@ -3,7 +3,7 @@ using SongPrismVR.Core;
 
 namespace SongPrismVR.Configurator;
 
-internal sealed class MainForm : Form
+internal sealed partial class MainForm : Form
 {
     private readonly StartupResult _startup;
     private readonly UpdateService _updateService = new();
@@ -119,6 +119,8 @@ internal sealed class MainForm : Form
         tabs.TabPages.Add(_spatialTab);
         tabs.TabPages.Add(_panelTab);
         tabs.TabPages.Add(_inputTab);
+        BuildLogsTab();
+        tabs.TabPages.Add(_logsTab);
         root.Controls.Add(tabs, 0, 1);
 
         TableLayoutPanel footer = new()
@@ -154,6 +156,7 @@ internal sealed class MainForm : Form
         actions.Controls.Add(TaggedButton("Defaults", (_, _) =>
         {
             Apply(VrSettings.CreateApprovedDefaults());
+            _saveLogs.Checked = false;
             _status.Text = UiText.Get("StatusDefaults");
         }));
         actions.Controls.Add(TaggedButton("Export", Export));
@@ -406,9 +409,18 @@ internal sealed class MainForm : Form
         }
     }
 
-    private void LoadSettings() => Apply(SettingsStore.LoadFromGameRoot(_gameRoot.Text));
+    private void LoadSettings()
+    {
+        Apply(SettingsStore.LoadFromGameRoot(_gameRoot.Text));
+        LoadLogging();
+    }
 
-    private void SaveSettings() => SettingsStore.SaveToGameRoot(_gameRoot.Text, Read());
+    private void SaveSettings()
+    {
+        SettingsStore.SaveToGameRoot(_gameRoot.Text, Read());
+        LogStorage.SetEnabled(_gameRoot.Text, _saveLogs.Checked);
+        RefreshLogSummary();
+    }
 
     private void Import(object? sender, EventArgs args)
     {

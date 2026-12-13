@@ -77,6 +77,10 @@ Live uses head position and rotation (6DoF) by default, without synchronizing yo
 
 ## 4. Change settings
 
+In the desktop settings, use **Logs → Save logs** to turn logging on or off. Choose **Open log folder** to view the files in Explorer. Save your changes and restart the game.
+
+Logging defaults to OFF. On first use, only installations without a cleanup record clear old log files from this mod and disable logging. Your choice persists across updates. Settings and screenshots are kept.
+
 Fully close the game, run the program below, change and **Save** settings, then restart the game. Opening this app also checks for automatic updates as described above.
 
 ```text
