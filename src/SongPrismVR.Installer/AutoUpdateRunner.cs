@@ -16,12 +16,11 @@ internal static class AutoUpdateRunner
         int waitPid = int.Parse(Required(args, "--wait-pid"));
         WaitForProcess(waitPid);
 
-        string logPath = UpdateLogPath();
         try
         {
-            AppendLog(logPath, "Automatic update started.");
+            SongPrismVR.Core.LogStorage.AppendUpdate(gameRoot, "Automatic update started.");
             InstallationResult result = new InstallationEngine().Install(gameRoot, packageRoot);
-            AppendLog(logPath, $"Automatic update installed v{result.Version}.");
+            SongPrismVR.Core.LogStorage.AppendUpdate(gameRoot, $"Automatic update installed v{result.Version}.");
             LaunchConfigurator(
                 gameRoot,
                 cleanupRoot,
@@ -31,7 +30,7 @@ internal static class AutoUpdateRunner
         }
         catch (Exception exception)
         {
-            AppendLog(logPath, $"Automatic update failed: {exception.GetType().Name}: {exception.Message}");
+            SongPrismVR.Core.LogStorage.AppendUpdate(gameRoot, $"Automatic update failed: {exception.GetType().Name}: {exception.Message}");
             string errorFile = Path.Combine(cleanupRoot, "update-error.txt");
             try
             {
@@ -40,7 +39,7 @@ internal static class AutoUpdateRunner
             }
             catch (Exception relaunchException)
             {
-                AppendLog(logPath, $"Configurator relaunch failed: {relaunchException.Message}");
+                SongPrismVR.Core.LogStorage.AppendUpdate(gameRoot, $"Configurator relaunch failed: {relaunchException.Message}");
             }
             return 1;
         }
@@ -130,16 +129,4 @@ internal static class AutoUpdateRunner
         }
         return candidate;
     }
-
-    private static string UpdateLogPath()
-    {
-        string directory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SongPrismVR");
-        Directory.CreateDirectory(directory);
-        return Path.Combine(directory, "update.log");
-    }
-
-    private static void AppendLog(string path, string message) =>
-        File.AppendAllText(path, $"[{DateTimeOffset.Now:O}] {message}{Environment.NewLine}");
 }

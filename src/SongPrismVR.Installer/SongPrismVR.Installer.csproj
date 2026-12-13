@@ -8,9 +8,10 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NuGetAudit>false</NuGetAudit>
     <AssemblyName>SongPrismVR.Installer</AssemblyName>
-    <Version>0.1.5</Version>
+    <Version>0.1.6</Version>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\SongPrismVR.Core\SongPrismVR.Core.csproj" />
     <ProjectReference Include="..\SongPrismVR.Management\SongPrismVR.Management.csproj" />
   </ItemGroup>
 </Project>

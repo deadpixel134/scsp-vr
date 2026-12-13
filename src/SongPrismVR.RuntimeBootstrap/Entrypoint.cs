@@ -19,6 +19,7 @@ public static class Entrypoint
                 return;
             }
 
+            RuntimeProbe.InitializeLogging();
             string logPath = RuntimeProbe.GetLogPath();
             VrSettings settings = VrSettingsRuntime.Initialize(logPath);
             if (!settings.Runtime.Enabled)
@@ -61,7 +62,7 @@ public static class Entrypoint
 internal static class RuntimeProbe
 {
     private static readonly object LogLock = new();
-    internal const string BootstrapVersion = "0.1.5";
+    internal const string BootstrapVersion = "0.1.6";
     private const int ModuleTimeoutMilliseconds = 60_000;
     private const int DomainTimeoutMilliseconds = 60_000;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -559,6 +560,20 @@ internal static class RuntimeProbe
         return names;
     }
 
+    internal static bool LoggingEnabled { get; set; }
+
+    internal static void InitializeLogging()
+    {
+        try
+        {
+            string root = Path.GetDirectoryName(Process.GetCurrentProcess().MainModule?.FileName)
+                ?? Directory.GetCurrentDirectory();
+            LogStorage.Initialize(root, installed: true);
+            LoggingEnabled = LogStorage.IsEnabled(root);
+        }
+        catch { LoggingEnabled = false; }
+    }
+
     internal static string GetLogPath()
     {
         string? executable = Process.GetCurrentProcess().MainModule?.FileName;
@@ -566,12 +581,13 @@ internal static class RuntimeProbe
             ? Directory.GetCurrentDirectory()
             : Path.GetDirectoryName(executable) ?? Directory.GetCurrentDirectory();
         string logDirectory = Path.Combine(gameRoot, "vrmod", "logs");
-        Directory.CreateDirectory(logDirectory);
+        if (LoggingEnabled) Directory.CreateDirectory(logDirectory);
         return Path.Combine(logDirectory, "runtime-bootstrap.jsonl");
     }
 
     internal static void Append(string path, ProbeEvent value)
     {
+        if (!LoggingEnabled) return;
         string json = JsonSerializer.Serialize(value, JsonOptions);
         lock (LogLock)
         {

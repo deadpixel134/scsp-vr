@@ -2049,6 +2049,7 @@ internal sealed class MainThreadSampler
         int height,
         int cameraCount)
     {
+        if (!RuntimeProbe.LoggingEnabled) return;
         string entry = $"{scene}|{width}x{height}|{cameraCount}";
         if (entry == _lastSceneListEntry)
         {
@@ -5016,6 +5017,7 @@ internal sealed class MainThreadSampler
 
     private void TrySaveStereoRenderDiagnostics(DateTimeOffset now, IntPtr coreImage)
     {
+        if (!RuntimeProbe.LoggingEnabled) return;
         try
         {
             IntPtr leftRenderTexture = _stereoPublishedLeftRenderTexture != IntPtr.Zero

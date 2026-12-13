@@ -1,5 +1,9 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.6 — 2026-12-13
+
+- Added a Logs tab and a folder shortcut. Runtime, scene and updater logs are off by default. First launch removes only recognized old mod logs once and keeps captures and settings.
+
 ## 0.1.5 — 2026-12-13
 
 - Improved hair alignment during fast 3D Live choreography by letting Unity render both eye cameras during its normal camera pass. Hair physics are unchanged.
