@@ -1,5 +1,12 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.5 — 2026-12-13
+
+- Improved hair alignment during fast 3D Live choreography by letting Unity render both eye cameras during its normal camera pass. Hair physics are unchanged.
+- Publish a live eye pair only after a new Present and matching updates to both textures. Keep the last complete pair during isolated misses and fall back to the previous rendering path if tracking is unavailable or four consecutive passes are incomplete.
+- Verified the fix in captured D3D12 game output for two sequences of *Wandering Dream Chaser*. See the [validation scope](docs/DEVELOPMENT.md) for limitations.
+- Added the source reference, Unity Doorstop source archive and expanded third-party notices to the distribution ZIP.
+
 ## 0.1.4 — 2026-11-15
 
 - Added installer startup discovery of DMM-registered game folders, with required-file validation and manual selection when no unique installation is found.

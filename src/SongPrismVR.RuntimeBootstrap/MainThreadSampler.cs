@@ -303,6 +303,8 @@ internal sealed class MainThreadSampler
     private long _stereoFrozenUntilMilliseconds;
     private bool _stereoNaturalRenderArmed;
     private bool _stereoNaturalRenderUsesManualProducer;
+    private readonly LiveStereoFrameGate _liveFrameGate = new();
+    private IntPtr _textureUpdateCountGetter;
     private OpenXrStereoStateSnapshot? _stereoNaturalRenderState;
     private bool _stereoNaturalRenderUsesWorldSpace;
     private long _stereoNaturalRenderStartPresentSerial;
@@ -1571,24 +1573,25 @@ internal sealed class MainThreadSampler
         }
     }
 
-    private void StopArmedStereoRender(IntPtr coreImage)
+    private void DisableEyeCameras(IntPtr coreImage)
     {
         try
         {
             InvokeInstanceBooleanSetter(
-                coreImage,
-                "UnityEngine",
-                "Behaviour",
-                "set_enabled",
-                _stereoLeftCamera,
-                false);
+                coreImage, "UnityEngine", "Behaviour", "set_enabled", _stereoLeftCamera, false);
+        }
+        finally
+        {
             InvokeInstanceBooleanSetter(
-                coreImage,
-                "UnityEngine",
-                "Behaviour",
-                "set_enabled",
-                _stereoRightCamera,
-                false);
+                coreImage, "UnityEngine", "Behaviour", "set_enabled", _stereoRightCamera, false);
+        }
+    }
+
+    private void StopArmedStereoRender(IntPtr coreImage)
+    {
+        try
+        {
+            DisableEyeCameras(coreImage);
         }
         finally
         {
@@ -1637,7 +1640,9 @@ internal sealed class MainThreadSampler
         {
             IntPtr retiredLeftCamera = _stereoLeftCamera;
             IntPtr retiredRightCamera = _stereoRightCamera;
-            if (generationObjectsAreLive)
+            // The live source can disappear before its two independently
+            // rooted eye cameras. Retire any surviving clone individually.
+            if (generationObjectsAreLive || _textureUpdateCountGetter != IntPtr.Zero)
             {
                 TryDestroyStereoCameraGameObject(
                     coreImage,
@@ -1718,6 +1723,8 @@ internal sealed class MainThreadSampler
                 _stereoGpuCompletionQuery = IntPtr.Zero;
             }
             _stereoCloneSetupAttempted = false;
+            _textureUpdateCountGetter = IntPtr.Zero;
+            _liveFrameGate.Reset();
             _stereoCloneSetupReady = false;
             _stereoGenerationRequiresDynamicUi = false;
             _stereoGenerationUsesSourceUiStack = false;
@@ -2724,7 +2731,8 @@ internal sealed class MainThreadSampler
             IntPtr camera = Marshal.ReadIntPtr(
                 cameraArray,
                 checked(vectorOffset + ((int)index * IntPtr.Size)));
-            if (camera == IntPtr.Zero)
+            if (camera == IntPtr.Zero ||
+                camera == _stereoLeftCamera || camera == _stereoRightCamera)
             {
                 continue;
             }
@@ -3429,6 +3437,15 @@ internal sealed class MainThreadSampler
             stage = "configure-visual-effect-override";
             TryConfigureStereoVisualEffectOverride(now);
 
+            if (_stereoSpatialProfileKind == StereoSpatialProfileKind.Live && D3D12StereoConsumerAvailable)
+            {
+                _textureUpdateCountGetter = TryFindMethod(
+                    FindClass(coreImage, "UnityEngine", "Texture"), "get_updateCount");
+                LogLiveRenderPath(now, _textureUpdateCountGetter == IntPtr.Zero
+                    ? "Texture.updateCount unavailable; retaining manual rendering."
+                    : "Unity renders both live eyes in its camera pass. Publication requires a new Present and matching texture updates.");
+            }
+
             stage = "create-render-requests";
             (_stereoLeftRenderRequest, _stereoLeftRenderRequestHandle) =
                 CreateSingleCameraRenderRequest(_stereoLeftRenderTexture);
@@ -3572,6 +3589,58 @@ internal sealed class MainThreadSampler
         }
     }
 
+    private void LogLiveRenderPath(DateTimeOffset now, string reason)
+    {
+        RuntimeProbe.Append(_logPath, new ProbeEvent
+        {
+            TimestampUtc = now,
+            Event = "live-camera-pass",
+            BootstrapVersion = RuntimeProbe.BootstrapVersion,
+            ProcessId = Environment.ProcessId,
+            Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
+            Scene = _stereoPumpScene,
+            Reason = reason
+        });
+    }
+
+    private int ReadTextureVersion(IntPtr texture)
+    {
+        IntPtr boxed = Invoke(_textureUpdateCountGetter, texture);
+        IntPtr value = boxed == IntPtr.Zero ? IntPtr.Zero : _api.ObjectUnbox(boxed);
+        return value == IntPtr.Zero
+            ? throw new InvalidOperationException("Texture.updateCount returned null.")
+            : Marshal.ReadInt32(value);
+    }
+
+    private bool TryCompleteLiveCameraPass(DateTimeOffset now, IntPtr coreImage, long presentDelta)
+    {
+        var decision = _liveFrameGate.Observe(
+            presentDelta,
+            ReadTextureVersion(_stereoNaturalLeftRenderTexture),
+            ReadTextureVersion(_stereoNaturalRightRenderTexture));
+        if (decision == LiveStereoDecision.Publish)
+        {
+            StereoPerformanceTelemetry.RecordStereoPairRenderCompletion(presentDelta);
+            return true;
+        }
+
+        if (decision == LiveStereoDecision.Wait)
+        {
+            StereoPerformanceTelemetry.RecordStereoWait(false, 0);
+            return false;
+        }
+
+        // Discard the entire pass. Retain the last published pair until
+        // both targets are refreshed together with a newly sampled pose.
+        StopArmedStereoRender(coreImage);
+        if (decision == LiveStereoDecision.Fallback)
+        {
+            _textureUpdateCountGetter = IntPtr.Zero;
+            LogLiveRenderPath(now, "Repeated incomplete eye updates; reverting to manual rendering for this source.");
+        }
+        return false;
+    }
+
     private void TrySubmitStereoRenderDiagnostic(DateTimeOffset now, IntPtr coreImage)
     {
         try
@@ -3582,7 +3651,14 @@ internal sealed class MainThreadSampler
                     _stereoNaturalRenderStartPresentSerial;
                 int completionMask = Volatile.Read(
                     ref _stereoNaturalRenderCompletionMask);
-                if (completionMask != 3)
+                if (_textureUpdateCountGetter != IntPtr.Zero)
+                {
+                    if (!TryCompleteLiveCameraPass(now, coreImage, presentDelta))
+                    {
+                        return;
+                    }
+                }
+                else if (completionMask != 3)
                 {
                     StereoPerformanceTelemetry.RecordStereoWait(
                         presentBoundaryReady: true,
@@ -3900,7 +3976,11 @@ internal sealed class MainThreadSampler
                 _stereoRightCamera,
                 _stereoRightAdditionalCameraData);
 
-            bool manualUnityProducer = D3D12StereoConsumerAvailable;
+            // Time.frameCount can be queried between animation and hair
+            // simulation. Configure the live cameras here, but let Unity
+            // render both after the character updates in its camera pass.
+            bool manualUnityProducer = D3D12StereoConsumerAvailable &&
+                _textureUpdateCountGetter == IntPtr.Zero;
             Volatile.Write(ref _stereoNaturalRenderCompletionMask, 0);
             _stereoNaturalRenderArmed = true;
             _stereoNaturalRenderUsesManualProducer = manualUnityProducer;
@@ -3915,20 +3995,7 @@ internal sealed class MainThreadSampler
             _stereoRenderSubmitted = true;
             if (manualUnityProducer)
             {
-                InvokeInstanceBooleanSetter(
-                    coreImage,
-                    "UnityEngine",
-                    "Behaviour",
-                    "set_enabled",
-                    _stereoLeftCamera,
-                    false);
-                InvokeInstanceBooleanSetter(
-                    coreImage,
-                    "UnityEngine",
-                    "Behaviour",
-                    "set_enabled",
-                    _stereoRightCamera,
-                    false);
+                DisableEyeCameras(coreImage);
                 if (!IsStereoPumpGenerationAlive(coreImage))
                 {
                     RetireStaleStereoPumpGeneration(coreImage);
@@ -3948,6 +4015,12 @@ internal sealed class MainThreadSampler
             }
             else
             {
+                if (_textureUpdateCountGetter != IntPtr.Zero)
+                {
+                    _liveFrameGate.Arm(
+                        ReadTextureVersion(_stereoNaturalLeftRenderTexture),
+                        ReadTextureVersion(_stereoNaturalRightRenderTexture));
+                }
                 InvokeInstanceBooleanSetter(
                     coreImage,
                     "UnityEngine",
@@ -3986,10 +4059,12 @@ internal sealed class MainThreadSampler
         }
         catch (Exception exception)
         {
-            _stereoNaturalRenderArmed = false;
-            _stereoNaturalRenderUsesManualProducer = false;
             _stereoContinuousFailed = true;
             _stereoDiagnosticSaved = true;
+            if (_stereoNaturalRenderArmed)
+            {
+                StopArmedStereoRender(coreImage);
+            }
             RuntimeProbe.Append(_logPath, new ProbeEvent
             {
                 TimestampUtc = now,
@@ -4110,20 +4185,7 @@ internal sealed class MainThreadSampler
         long armTimestamp = _stereoNaturalRenderArmTimestamp;
         long presentDelta = D3D12DeviceCapture.PresentSerial -
             _stereoNaturalRenderStartPresentSerial;
-        InvokeInstanceBooleanSetter(
-            coreImage,
-            "UnityEngine",
-            "Behaviour",
-            "set_enabled",
-            _stereoLeftCamera,
-            false);
-        InvokeInstanceBooleanSetter(
-            coreImage,
-            "UnityEngine",
-            "Behaviour",
-            "set_enabled",
-            _stereoRightCamera,
-            false);
+        DisableEyeCameras(coreImage);
         bool manualUnityProducer =
             _stereoNaturalRenderUsesManualProducer;
         _stereoNaturalRenderArmed = false;
@@ -6907,7 +6969,8 @@ internal sealed class MainThreadSampler
             if (isClone)
             {
                 if (_stereoNaturalRenderArmed &&
-                    !_stereoNaturalRenderUsesManualProducer)
+                    !_stereoNaturalRenderUsesManualProducer &&
+                    _textureUpdateCountGetter == IntPtr.Zero)
                 {
                     int completionBit = camera == _stereoLeftCamera ? 1 : 2;
                     int previousMask = Interlocked.Or(
@@ -9017,7 +9080,7 @@ internal sealed class MainThreadSampler
         IntPtr camera,
         ref Exception? failure)
     {
-        if (camera == IntPtr.Zero)
+        if (!IsUnityObjectAlive(coreImage, camera))
         {
             return;
         }

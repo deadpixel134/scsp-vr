@@ -21,6 +21,10 @@ var tests = new (string Name, Action Run)[]
     ("Stereo startup reset requires a fresh generation", StereoStartupResetRequiresFreshGeneration),
     ("Stereo source render gate waits for a later frame and claims once", StereoSourceRenderGateWaitsForLaterFrame),
     ("Stereo source render gate rearms when the source changes", StereoSourceRenderGateRearmsForSourceChange),
+    ("Live eyes need matching updates after Present", LiveEyesWaitForPresent),
+    ("Incomplete live eyes never combine across passes", LiveEyesRejectStaleTargets),
+    ("Live camera fallback is bounded and resets on recovery", LiveEyesRecoverOrFallback),
+    ("Live eye texture counters may wrap independently", LiveEyesAllowWrap),
     ("Live stereo retains an approved source in the same live scene", LiveStereoRetainsApprovedSource),
     ("Live stereo retention rejects unsafe continuity", LiveStereoRetentionRejectsUnsafeContinuity),
     ("Live stereo rediscovery distinguishes resume from replacement", LiveStereoRediscoveryDistinguishesReplacement),
@@ -880,6 +884,59 @@ static void StereoSourceRenderGateRearmsForSourceChange()
     True(gate.TryClaim(frameCount: 12));
     gate.Reset();
     False(gate.TryClaim(frameCount: 13));
+}
+
+static void LiveEyesWaitForPresent()
+{
+    var gate = new LiveStereoFrameGate();
+    Equal(LiveStereoDecision.Wait, gate.Observe(1, 8, 4));
+    gate.Arm(6, 2);
+    Equal(LiveStereoDecision.Wait, gate.Observe(0, 8, 4));
+    Equal(LiveStereoDecision.Publish, gate.Observe(1, 8, 4));
+    Equal(LiveStereoDecision.Wait, gate.Observe(2, 8, 4));
+}
+
+static void LiveEyesRejectStaleTargets()
+{
+    var gate = new LiveStereoFrameGate();
+    gate.Arm(4, 4);
+    Equal(LiveStereoDecision.Discard, gate.Observe(1, 6, 4));
+    gate.Arm(6, 4);
+    Equal(LiveStereoDecision.Discard, gate.Observe(1, 6, 6));
+    gate.Arm(6, 6);
+    Equal(LiveStereoDecision.Discard, gate.Observe(1, 8, 10));
+    gate.Arm(8, 10);
+    Equal(LiveStereoDecision.Publish, gate.Observe(2, 12, 14));
+}
+
+static void LiveEyesRecoverOrFallback()
+{
+    var gate = new LiveStereoFrameGate();
+    for (int pass = 0; pass < 2; pass++)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            gate.Arm(10, 10);
+            Equal(LiveStereoDecision.Discard, gate.Observe(1, 10, 10));
+        }
+        gate.Arm(10, 10);
+        if (pass == 0)
+            Equal(LiveStereoDecision.Publish, gate.Observe(1, 12, 12));
+        else
+            Equal(LiveStereoDecision.Fallback, gate.Observe(1, 10, 10));
+    }
+    gate.Arm(0, 0);
+    gate.Reset();
+    Equal(LiveStereoDecision.Wait, gate.Observe(1, 2, 2));
+    gate.Arm(0, 0);
+    Equal(LiveStereoDecision.Discard, gate.Observe(1, 0, 0));
+}
+
+static void LiveEyesAllowWrap()
+{
+    var gate = new LiveStereoFrameGate();
+    gate.Arm(-1, int.MaxValue);
+    Equal(LiveStereoDecision.Publish, gate.Observe(1, 1, int.MinValue + 1));
 }
 
 static void LiveStereoRetainsApprovedSource()

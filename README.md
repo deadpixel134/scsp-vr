@@ -114,7 +114,7 @@ User VR settings, logs, and existing Localify files are preserved. Modified file
 | Rendering conflicts with Localify | Disable `baseFreeCamera.enable` in `scsp-config.json` before launching |
 | Settings do not apply | Save with the game fully closed, then relaunch; confirm the selected game directory |
 | Low frame rate or unstable graphics | Lower per-eye render scale and start with VFX off |
-| Characters or hair look displaced, or characters disappear in VR | A documented stereo limitation; see [known limitations](docs/DEVELOPMENT.md) |
+| Characters or hair look displaced, or characters disappear in VR | Update to v0.1.5 for improved hair sync in 3D Lives. If this persists, report the song and timestamp. See [validation scope](docs/DEVELOPMENT.md) |
 | Problems after a game update | Check release notes and compatibility reports; close the game and roll back or uninstall if needed |
 
 For [issue reports](https://github.com/deadpixel134/scsp-vr/issues), include the game/mod versions, headset, runtime, affected scene, and reproduction steps. Runtime logs are in `vrmod/logs/`; automatic-update errors also go to `%LOCALAPPDATA%\SongPrismVR\update.log`. Review logs for personal or authentication information before sharing.

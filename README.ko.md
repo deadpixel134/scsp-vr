@@ -114,7 +114,7 @@ VDXR은 Virtual Desktop Streamer의 Virtual Desktop OpenXR 설정을, SteamVR나
 | Localify와 렌더링 충돌 | 실행 전 `scsp-config.json`의 `baseFreeCamera.enable` 끄기 |
 | 설정이 적용되지 않음 | 게임 종료 중 저장 후 재실행, 선택한 게임 폴더 확인 |
 | 프레임 저하·불안정한 그래픽 | 눈별 렌더 배율을 낮추고 VFX를 끈 상태에서 확인 |
-| VR에서 캐릭터·머리카락이 어긋나거나 사라짐 | 기록된 스테레오 제한사항. [알려진 제한](docs/DEVELOPMENT.md) 확인 |
+| VR에서 캐릭터·머리카락이 어긋나거나 사라짐 | 3D 라이브의 헤어 동기화를 개선한 v0.1.5로 업데이트하세요. 계속 발생하면 곡명과 재생 시점을 알려 주세요. [검증 범위](docs/DEVELOPMENT.md) |
 | 게임 업데이트 후 문제 발생 | 릴리스 노트·호환성 보고 확인, 필요하면 게임 종료 후 롤백 또는 제거 |
 
 [문제 보고](https://github.com/deadpixel134/scsp-vr/issues)에는 게임·모드 버전, 헤드셋, 런타임, 발생 장면과 재현 순서를 적어주십시오. 런타임 로그는 `vrmod/logs/`, 자동 업데이트 오류는 `%LOCALAPPDATA%\SongPrismVR\update.log`에도 기록됩니다. 공유 전 개인정보나 인증 정보가 없는지 확인하십시오.

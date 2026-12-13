@@ -17,7 +17,8 @@ The source targets Windows x64, the DMM PC game, Direct3D 12 OpenXR, and Oculus 
 
 ## Known limitations
 
-- The stable-baseline changelog records VR-only character/body and hair divergence, with intermittent character disappearance, while flat output remains normal. Subsequent release notes do not explicitly close this issue; retain it as a documented limitation pending user VR confirmation.
+- v0.1.5 improves VR hair alignment during fast 3D Lives. A test build of this change was compared with v0.1.4 using the same cast and outfits in two sequences of *Wandering Dream Chaser*. A local D3D12 OpenXR test runtime captured the actual game’s left and right eye textures and flat panel. The bangs stayed visible as the performer bent forward, and hair tips still moved. We saw no missing performer in the inspected pairs or new flat-panel artifacts. Capture gaps, other songs and hairstyles, and physical headset behavior remain unverified. Intermittent disappearance may still occur.
+- In the D3D12 Live path, Unity renders both eye cameras during its camera pass. After a new Present, `LiveStereoFrameGate` checks that both target textures advanced by the same nonzero count. If `Texture.updateCount` is unavailable or four consecutive passes fail this check, that camera generation reverts to manual rendering and the original issue may recur. Look for `live-camera-pass` in the runtime log.
 - Localify Free Camera conflicts with stereo. The user must set `baseFreeCamera.enable` to `false`; SCSP VR does not automatically change or restore it.
 - OurStream can enter a black waiting screen and can place the initial viewpoint at world origin, including below the floor. Skip the waiting screen and reposition. See the [OurStream release notes](../RELEASE_NOTES_v0.1.3.md) (Korean).
 - Stereo depends on recognized scene camera/UI layouts. Unknown or changing layouts can use the safe flat-panel path. Game updates can invalidate those assumptions.
