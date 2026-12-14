@@ -117,6 +117,11 @@ try {
     Copy-OwnedFile (Join-Path $vrmodRoot 'release-assets\licenses\Dobby-Apache-2.0.txt') `
         (Join-Path $payloadRoot 'vrmod\licenses\Dobby-Apache-2.0.txt')
 
+    # Keep offline controller guides outside the managed game payload.
+    foreach ($lang in 'en','ko','ja') {
+        Copy-OwnedFile "$vrmodRoot/docs/controls/$lang.md" "$packageRoot/docs/controls/$lang.md"
+        Copy-OwnedFile "$vrmodRoot/docs/images/vr-default-$lang.png" "$packageRoot/docs/images/vr-default-$lang.png"
+    }
     foreach ($name in @('Install-SongPrismVR.ps1', 'Uninstall-SongPrismVR.ps1', 'SongPrismVR.Installation.psm1')) {
         Copy-OwnedFile (Join-Path $vrmodRoot "installer\$name") (Join-Path $packageRoot $name)
     }
