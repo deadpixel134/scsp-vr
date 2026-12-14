@@ -49,51 +49,57 @@ The installer checks the package before copying files and backs up replaced file
 
 With VDXR, choose Virtual Desktop OpenXR in Virtual Desktop Streamer; with SteamVR or Link / Air Link, use that software's OpenXR runtime setting. These are setup pointers, not claims of SCSP VR hardware validation. See [runtime setup](docs/en/INSTALLATION.md#openxr-runtimes).
 
-## 3. Learn the display and controls
+## 3. Controller guide
+
+<!-- controller-guide:start -->
+
+![SONG for PRISM VR · Default controller layout](docs/images/vr-default-en.png)
+
+### Default controls
+
+If you changed hands or buttons, use your saved bindings.
+
+| Hand | Default input | Action |
+|---|---|---|
+| Left | Tilt stick | Move the viewpoint |
+| Left | X / Y | Select / back with a left pointer |
+| Left | Tap and release Grip | Show or hide the panel |
+| Left | Hold Grip for 0.8 s | Open or close VR settings |
+| Right | Tilt stick left / right | Turn in 30° steps |
+| Right | Tilt stick up / down | Tilt the view up or down |
+| Right | Hold Grip and move hand | Drag the world to fine-tune position |
+| Right | Point at the panel | Aim the pointer |
+| Right | Trigger or A | Select · Hold and move to drag |
+| Right | Point at panel and press B | Go back |
+
+### VR settings panel
+
+1. **Hold left Grip for about 0.8 seconds** to open VR settings. A short press toggles the hand panel on release. If you changed the panel hand or toggle button, use your assigned control. Settings are available in both flat and stereo views.
+2. Point with the opposite hand and use the click button or the trigger if enabled. Select **Previous / Next** to change pages and **− / +** to edit values.
+3. **Defaults** resets the draft. **Apply** changes this session. **Save** also keeps changes for future launches. Save and restart the game to change VR startup, eye render resolution, initial hand panel visibility or logging.
+4. **Cancel / Close**, Back or another long press discards unapplied edits. The menu consumes controller input while open. Release the controls to resume game input.
+
+### Special controls
+
+**When remapping buttons**, use separate controls for the hand panel and world drag. A Grip assigned to the panel cannot start a world drag. Trigger clicks take priority while pointing at the panel. If a drag does not start, aim away from the panel, release the button and press again.
 
 Supported **3D scenes appear in stereo VR**, including 3D Live, Photo Studio, and OurStream viewing. The runtime also recognizes matching Home, costume, and story camera layouts; support depends on the actual scene layout. **Menus, video, and scenes without a supported 3D source use a flat panel**. Portrait and landscape content keep their aspect ratio. A brief pause or flat panel can occur during scene changes.
 
 To operate the game UI in 3D, **press left Grip to show the hand panel**, bring your left hand into view, then point and click with the right controller. The hand panel starts off. The front panel used outside stereo rendering appears automatically and is separate from this hand-panel toggle.
 
-<table>
-<tr><th width="240">Left stick · Move</th><th width="240">Right stick · Turn and tilt</th></tr>
-<tr><td colspan="2" align="center"><img width="440" src="docs/images/meta/quest-3-touch-plus.png" alt="Meta Quest 3 Touch Plus controllers"></td></tr>
-</table>
+Move the right stick horizontally to turn or vertically to tilt the view. Return it to center between snap turns. Left-stick movement follows your current viewing direction. Looking up or down while moving forward lets you move vertically. World drag is enabled in new defaults. If an existing installation has it disabled, select **Enable world dragging** in the configurator's **Input** tab. Hold right Grip and move your hand to move the viewpoint in the opposite direction. Release Grip to keep that position. Stick movement and world drag can be used together.
+
+Live uses head position and rotation (6DoF) by default, without synchronizing your position to the game's camera. If pulling the trigger disturbs your aim, use **A** to click. The mouse remains usable. See [controls and input conflicts](docs/en/USAGE.md).
+
+**OurStream:** skip the initial black waiting screen with PC controls or the hand panel. It may start you below the floor or facing the wrong direction; adjust your position and view angle after entering.
+
+<!-- controller-guide:end -->
 
 Updates keep your saved movement hand. [Diagram for right-stick movement (previous default)](docs/images/vr-controls-en.png)
 
 Controller artwork: [Meta](docs/images/README.md).
 
-The table shows fresh-install defaults with Touch-style controllers. Existing settings survive updates and may differ.
-
-| Action | Default input |
-|---|---|
-| Aim at the panel | Point with the right controller |
-| Click / hold and drag | A button or right trigger |
-| Back | B button (`Esc`), while pointing at a panel |
-| Move in 3D | Left thumbstick |
-| Turn the view | Right thumbstick — 30° snap by default |
-| Show / hide the hand panel in 3D | Tap and release left Grip |
-| Open / close VR settings | Hold left Grip for about 0.8 seconds |
-| World drag / fine positioning | Hold right Grip and move the right hand |
-
-Move the right stick horizontally to turn or vertically to tilt the view. Return it to center between snap turns. Left-stick movement follows your current viewing direction. Looking up or down while moving forward lets you move vertically. World drag is enabled in new defaults. If an existing installation has it disabled, select **Enable world dragging** in the configurator's **Input** tab. Hold right Grip and move your hand to move the viewpoint in the opposite direction. Release Grip to keep that position. Stick movement and world drag can be used together.
-
-Live uses head position and rotation (6DoF) by default, without synchronizing your position to the game's camera. If pulling the trigger disturbs your aim, use **A** to click. The mouse remains usable. See [controls and input conflicts](docs/en/USAGE.md).
-
-### In-headset VR settings
-
-**Hold left Grip for about 0.8 seconds** to open VR settings. A short press toggles the hand panel on release. If you changed the panel hand or toggle button, use your assigned control. Settings are available in both flat and stereo views.
-
-Point with the opposite hand and use the click button or the trigger if enabled. Select **Previous / Next** to change pages and **− / +** to edit values. **Defaults** resets the draft. **Apply** changes this session. **Save** also keeps changes for future launches. Save and restart the game to change VR startup, eye render resolution, initial hand panel visibility or logging.
-
-**Cancel / Close**, Back or another long press discards unapplied edits. The menu consumes controller input while open. Release the controls to resume game input.
-
-**When remapping buttons**, use separate controls for the hand panel and world drag. A Grip assigned to the panel cannot start a world drag. Trigger clicks take priority while pointing at the panel. If a drag does not start, aim away from the panel, release the button and press again.
-
 Use the top-right language button to switch between Korean, English and Japanese. The choice is shared immediately with the SCSP installer and configurator. Contact settings appear only after initial consent in the desktop configurator.
-
-**OurStream:** skip the initial black waiting screen with PC controls or the hand panel. It may start you below the floor or facing the wrong direction; adjust your position and view angle after entering.
 
 ## 4. Change settings
 

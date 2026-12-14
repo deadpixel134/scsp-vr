@@ -12,10 +12,7 @@ OurStream's initial waiting screen can be black in stereo. Skip it using PC cont
 
 ## Default controls
 
-<table>
-<tr><th width="240">Left stick · Move</th><th width="240">Right stick · Turn and tilt</th></tr>
-<tr><td colspan="2" align="center"><img width="440" src="../images/meta/quest-3-touch-plus.png" alt="Meta Quest 3 Touch Plus controllers"></td></tr>
-</table>
+![Default controller layout](../images/vr-default-en.png)
 
 Updates keep your saved movement hand. [Diagram for right-stick movement (previous default)](../images/vr-controls-en.png)
 
