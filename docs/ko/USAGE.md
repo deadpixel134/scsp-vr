@@ -12,10 +12,7 @@ OurStream 초기 대기 화면은 검은 스테레오로 나타날 수 있습니
 
 ## 기본 조작
 
-<table>
-<tr><th width="240">왼쪽 스틱 · 이동</th><th width="240">오른쪽 스틱 · 시야 회전과 기울기</th></tr>
-<tr><td colspan="2" align="center"><img width="440" src="../images/meta/quest-3-touch-plus.png" alt="Meta Quest 3 Touch Plus 컨트롤러"></td></tr>
-</table>
+![기본 조작 그림](../images/vr-default-ko.png)
 
 업데이트 시 기존에 저장한 이동 손을 유지합니다. [오른쪽 스틱 이동을 사용하는 경우의 조작 그림(이전 기본값)](../images/vr-controls-ko.png)
 
