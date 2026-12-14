@@ -62,7 +62,7 @@ public static class Entrypoint
 internal static class RuntimeProbe
 {
     private static readonly object LogLock = new();
-    internal const string BootstrapVersion = "0.1.8";
+    internal const string BootstrapVersion = "0.1.9";
     private const int ModuleTimeoutMilliseconds = 60_000;
     private const int DomainTimeoutMilliseconds = 60_000;
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -1140,13 +1140,14 @@ internal sealed class Il2CppApi
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate IntPtr ValueBoxDelegate(IntPtr klass, IntPtr value);
 
+    // Unity 6 uses pointer-sized IL2CPP GC handles. Never truncate them before release.
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    internal delegate uint GcHandleNewDelegate(
+    internal delegate nuint GcHandleNewDelegate(
         IntPtr instance,
         [MarshalAs(UnmanagedType.I1)] bool pinned);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
-    internal delegate void GcHandleFreeDelegate(uint handle);
+    internal delegate void GcHandleFreeDelegate(nuint handle);
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     internal delegate IntPtr ClassGetTypeDelegate(IntPtr klass);

@@ -1,5 +1,10 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.9 — 2026-12-14
+
+- Add opt-in head contact for both tracked controllers in stereo scenes. Configure head motion, optional contact points and per-hand entry pulses. Consent is per Windows user and independent of presets.
+- Preserve pointer-sized Unity 6 GC handles for safe cleanup of contact objects. Suppress duplicate pulses after temporary tracking loss.
+
 ## 0.1.8 — 2026-12-14
 
 - Use the left stick for movement and the right stick for turning and tilting on new installs and resets. Updates preserve the saved movement hand and other settings.

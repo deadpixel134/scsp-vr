@@ -101,6 +101,7 @@ Choose **Korean, English, or Japanese** in the app.
 | Live viewpoint | Synchronize to game camera position — off by default |
 | Hand panel | Panel and pointer hands, initial visibility, position, size, rotation, toggle button |
 | Controls | Click/back buttons, trigger click, optional stick scroll, movement hand and speed, world drag, independent view turning |
+| Contact motion | Head contact with either controller, motion, contact points and pulses (off until enabled) |
 | Visual effects | VFX preset and individual effects — all off by default |
 
 To move with the right stick and turn with the left, set the movement hand to **Right**. Default movement speed is 1.95 m/s. Snap angles of 15° / 30° / 45° / 60° and smooth turning are available. Settings are stored in `game directory\vrmod\config\settings.json`. See the [usage guide](docs/en/USAGE.md) for details.
@@ -117,6 +118,10 @@ To move with the right stick and turn with the left, set the movement hand to **
 Values show **new stereo pairs per second** at `maxFps` **60 → 120**. Starting with v0.1.7, once both eyes update reliably in 3D Live, the mod copies the next stereo pair while waiting for the next XR frame. The mod submitted about 120 frames/s in every run, including repeats. We measured the same close-up of *Wandering Dream Chaser* in XR-Toolkit at a virtual 120 Hz, 1200×1200 per eye, without continuous capture during the sample (Ryzen 7 5800X / RTX 5070 Ti). Actual headset performance can vary.
 
 We counted new pairs when both eyes supplied a new image to OpenXR. Logging was enabled. The samples lasted about 16 seconds with the panel hidden and 11 seconds with it visible.
+
+### Contact motion
+
+Close the game and open **Contact motion** in the configurator. Read the notice to the end. If you agree, select **I agree**, turn on **Enable contact**, save and restart. Consent belongs to the current Windows user. Profiles and other games cannot grant it.
 
 ## Uninstall or roll back
 

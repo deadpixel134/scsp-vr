@@ -5,7 +5,7 @@ using SongPrismVR.Core;
 
 namespace Doorstop;
 
-internal sealed class MainThreadSampler
+internal sealed partial class MainThreadSampler
 {
     private enum StereoSpatialProfileKind
     {
@@ -141,8 +141,8 @@ internal sealed class MainThreadSampler
     private bool _uiCaptureInProgress;
     private IntPtr _uiCaptureRequest;
     private IntPtr _uiCaptureRenderTexture;
-    private uint _uiCaptureRequestHandle;
-    private uint _uiCaptureRenderTextureHandle;
+    private nuint _uiCaptureRequestHandle;
+    private nuint _uiCaptureRenderTextureHandle;
     private bool _uiCaptureDestinationVerified;
     private IntPtr _cachedThreeDTextureRawImage;
     private IntPtr _cachedThreeDTextureCanvasRenderer;
@@ -166,10 +166,10 @@ internal sealed class MainThreadSampler
     private IntPtr _uiReplayRenderTargetIdentifier;
     private IntPtr _uiReplayCommandBuffer;
     private IntPtr _uiReplayPropertyBlock;
-    private uint _uiReplayRenderTextureHandle;
-    private uint _uiReplayRenderTargetIdentifierHandle;
-    private uint _uiReplayCommandBufferHandle;
-    private uint _uiReplayPropertyBlockHandle;
+    private nuint _uiReplayRenderTextureHandle;
+    private nuint _uiReplayRenderTargetIdentifierHandle;
+    private nuint _uiReplayCommandBufferHandle;
+    private nuint _uiReplayPropertyBlockHandle;
     private int _uiReplayMainTexturePropertyId;
     private long _nextUiReplayMilliseconds;
     private int _uiReplayFrameCount;
@@ -189,30 +189,30 @@ internal sealed class MainThreadSampler
     private IntPtr _stereoAlternateRightRenderTexture;
     private IntPtr _stereoThirdLeftRenderTexture;
     private IntPtr _stereoThirdRightRenderTexture;
-    private uint _stereoLeftGameObjectHandle;
-    private uint _stereoRightGameObjectHandle;
-    private uint _stereoLeftCameraHandle;
-    private uint _stereoRightCameraHandle;
-    private uint _stereoLeftAdditionalCameraDataHandle;
-    private uint _stereoRightAdditionalCameraDataHandle;
-    private uint _stereoLeftRenderTextureHandle;
-    private uint _stereoRightRenderTextureHandle;
-    private uint _stereoAlternateLeftRenderTextureHandle;
-    private uint _stereoAlternateRightRenderTextureHandle;
-    private uint _stereoThirdLeftRenderTextureHandle;
-    private uint _stereoThirdRightRenderTextureHandle;
+    private nuint _stereoLeftGameObjectHandle;
+    private nuint _stereoRightGameObjectHandle;
+    private nuint _stereoLeftCameraHandle;
+    private nuint _stereoRightCameraHandle;
+    private nuint _stereoLeftAdditionalCameraDataHandle;
+    private nuint _stereoRightAdditionalCameraDataHandle;
+    private nuint _stereoLeftRenderTextureHandle;
+    private nuint _stereoRightRenderTextureHandle;
+    private nuint _stereoAlternateLeftRenderTextureHandle;
+    private nuint _stereoAlternateRightRenderTextureHandle;
+    private nuint _stereoThirdLeftRenderTextureHandle;
+    private nuint _stereoThirdRightRenderTextureHandle;
     private IntPtr _stereoLeftRenderRequest;
     private IntPtr _stereoRightRenderRequest;
     private IntPtr _stereoAlternateLeftRenderRequest;
     private IntPtr _stereoAlternateRightRenderRequest;
     private IntPtr _stereoThirdLeftRenderRequest;
     private IntPtr _stereoThirdRightRenderRequest;
-    private uint _stereoLeftRenderRequestHandle;
-    private uint _stereoRightRenderRequestHandle;
-    private uint _stereoAlternateLeftRenderRequestHandle;
-    private uint _stereoAlternateRightRenderRequestHandle;
-    private uint _stereoThirdLeftRenderRequestHandle;
-    private uint _stereoThirdRightRenderRequestHandle;
+    private nuint _stereoLeftRenderRequestHandle;
+    private nuint _stereoRightRenderRequestHandle;
+    private nuint _stereoAlternateLeftRenderRequestHandle;
+    private nuint _stereoAlternateRightRenderRequestHandle;
+    private nuint _stereoThirdLeftRenderRequestHandle;
+    private nuint _stereoThirdRightRenderRequestHandle;
     private IntPtr _stereoGpuCompletionQuery;
     private IntPtr _stereoPublishedLeftRenderTexture;
     private IntPtr _stereoPublishedRightRenderTexture;
@@ -221,7 +221,7 @@ internal sealed class MainThreadSampler
     private bool _d3d12PanelOnlyStereoSuppressionLogged;
     private readonly UnityD3D12InterfaceProbe _unityD3D12InterfaceProbe = new();
     private IntPtr _unityD3D12ProbeCommandBuffer;
-    private uint _unityD3D12ProbeCommandBufferHandle;
+    private nuint _unityD3D12ProbeCommandBufferHandle;
     private long _stereoRenderSubmittedMilliseconds;
     private bool _stereoCloneSetupReady;
     private bool? _stereoSourceRenderShadows;
@@ -330,7 +330,7 @@ internal sealed class MainThreadSampler
     private bool _hasPhysicalOrientationPose;
     private bool _physicalOrientationLogged;
     private IntPtr _stereoPumpSourceCamera;
-    private uint _stereoPumpSourceCameraHandle;
+    private nuint _stereoPumpSourceCameraHandle;
     private IntPtr _stereoPumpSourceTexture;
     private string _stereoPumpSourceProfileSignature = string.Empty;
     private string _stereoPumpScene = string.Empty;
@@ -1184,6 +1184,9 @@ internal sealed class MainThreadSampler
     private void TryPumpStereo()
     {
         IntPtr coreImage = _stereoPumpCoreImage;
+        if (coreImage != IntPtr.Zero && _contactActive &&
+            (_stereoContinuousFailed || !_stereoPumpEligible || Environment.TickCount64 - _contactTick > 250))
+            ResetContact(coreImage);
         if (coreImage == IntPtr.Zero || _stereoContinuousFailed)
         {
             return;
@@ -1610,6 +1613,7 @@ internal sealed class MainThreadSampler
         string scene,
         bool generationObjectsAreLive = true)
     {
+        ResetContact(coreImage);
         bool hadCloneGeneration = _stereoCloneSetupAttempted ||
             _stereoCloneSetupReady ||
             _stereoLeftCamera != IntPtr.Zero ||
@@ -3980,6 +3984,8 @@ internal sealed class MainThreadSampler
                 _stereoRightCamera,
                 _stereoRightAdditionalCameraData);
 
+            UpdateContact(coreImage, leftTransform, leftWorldPosition, rightWorldPosition, effectiveEyeOffsetScale);
+
             // Time.frameCount can be queried between animation and hair
             // simulation. Configure the live cameras here, but let Unity
             // render both after the character updates in its camera pass.
@@ -4476,6 +4482,7 @@ internal sealed class MainThreadSampler
                     "UnityEngine.Matrix4x4"),
                 _stereoLeftCamera,
                 leftProjection);
+            UpdateContact(coreImage, leftTransform, leftWorldPosition, rightWorldPosition, effectiveEyeOffsetScale);
             TryApplyStereoVisualEffectOverride(
                 now,
                 _stereoLeftCamera,
@@ -4679,12 +4686,12 @@ internal sealed class MainThreadSampler
         return renderTexture;
     }
 
-    private (IntPtr Request, uint Handle) CreateSingleCameraRenderRequest(IntPtr destination)
+    private (IntPtr Request, nuint Handle) CreateSingleCameraRenderRequest(IntPtr destination)
     {
         IntPtr universalImage = FindImage("Unity.RenderPipelines.Universal.Runtime.dll");
         IntPtr requestClass = FindClassBySimpleName(universalImage, "SingleCameraRequest");
         IntPtr request = _api.ObjectNew(requestClass);
-        uint handle = RootObject(request, "SingleCameraRequest");
+        nuint handle = RootObject(request, "SingleCameraRequest");
         _ = Invoke(FindMethod(requestClass, ".ctor"), request);
 
         IntPtr destinationField = FindField(requestClass, "destination");
@@ -5109,7 +5116,7 @@ internal sealed class MainThreadSampler
     }
 
     private (IntPtr Camera, IntPtr AdditionalCameraData,
-        uint GameObjectHandle, uint CameraHandle, uint AdditionalCameraDataHandle)
+        nuint GameObjectHandle, nuint CameraHandle, nuint AdditionalCameraDataHandle)
         CreateDisabledStereoCamera(
             IntPtr coreImage,
             IntPtr sourceCamera,
@@ -5121,9 +5128,9 @@ internal sealed class MainThreadSampler
         IntPtr gameObject = IntPtr.Zero;
         IntPtr camera = IntPtr.Zero;
         IntPtr additionalCameraData = IntPtr.Zero;
-        uint gameObjectHandle = 0;
-        uint cameraHandle = 0;
-        uint additionalCameraDataHandle = 0;
+        nuint gameObjectHandle = 0;
+        nuint cameraHandle = 0;
+        nuint additionalCameraDataHandle = 0;
         try
         {
             gameObject = _api.ObjectNew(gameObjectClass);
@@ -5214,7 +5221,7 @@ internal sealed class MainThreadSampler
         IntPtr sourceCamera,
         IntPtr destinationGameObject,
         string name,
-        ref uint destinationAdditionalDataHandle)
+        ref nuint destinationAdditionalDataHandle)
     {
         IntPtr universalImage = FindImage("Unity.RenderPipelines.Universal.Runtime.dll");
         IntPtr additionalDataClass = FindClassBySimpleName(
@@ -9008,22 +9015,22 @@ internal sealed class MainThreadSampler
             "CanvasRenderer element replay (unrendered)");
     }
 
-    private uint RootObject(IntPtr instance, string label)
+    private nuint RootObject(IntPtr instance, string label)
     {
         if (instance == IntPtr.Zero)
         {
             throw new InvalidOperationException($"Could not allocate {label}.");
         }
 
-        uint handle = _api.GcHandleNew(instance, pinned: false);
+        nuint handle = _api.GcHandleNew(instance, pinned: false);
         return handle == 0
             ? throw new InvalidOperationException($"Could not root {label}.")
             : handle;
     }
 
-    private void FreeGcHandle(ref uint handle)
+    private void FreeGcHandle(ref nuint handle)
     {
-        uint value = handle;
+        nuint value = handle;
         handle = 0;
         if (value != 0)
         {
@@ -9034,7 +9041,7 @@ internal sealed class MainThreadSampler
     private void QuarantineStereoGenerationRoots(
         IntPtr leftCamera,
         IntPtr rightCamera,
-        params uint[] handles)
+        params nuint[] handles)
     {
         if (handles.Any(static handle => handle != 0))
         {
@@ -9081,7 +9088,7 @@ internal sealed class MainThreadSampler
         IntPtr LeftCamera,
         IntPtr RightCamera,
         int RetiredFrameCount,
-        uint[] Handles);
+        nuint[] Handles);
 
     private void TryDestroyStereoCameraGameObject(
         IntPtr coreImage,

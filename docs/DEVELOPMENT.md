@@ -26,6 +26,12 @@ The source targets Windows x64, the DMM PC game, Direct3D 12 OpenXR, and Oculus 
 - World drag is enabled in the source and packaged defaults. Existing explicit `false` settings remain disabled; omitted fields use the new enabled default. Its activators can conflict with panel toggling or trigger clicks. See [controls](en/USAGE.md).
 - This controller implementation has no stick-click recenter/camera-follow actions, in-headset settings menu, or direct-touch UI. Optional stick scrolling exists and is off by default.
 
+## Head contact in v0.1.9
+
+The XR thread locates grip poses in VIEW space. The Unity sampler uses the final stereo midpoint, rotation and eye scale to map them to the scene. Visible skinned meshes share deduplicated Head transforms. A sphere approximates each head. Contact adds bounded position, rotation and scale to the animated pose, restoring only channels still owned by the mod. When logging and markers are both enabled, contact samples include pose and displacement data.
+
+On a local D3D12 test runtime with a separate consent directory, the installed home scene produced stereo frames, head motion and return, and one successful OpenXR pulse per entry on both hands. Loss of tracking alone does not rearm pulses. Physical vibration, all models, other scenes and hardware runtimes remain unverified.
+
 ## Source map for documentation maintenance
 
 | Topic | Source |

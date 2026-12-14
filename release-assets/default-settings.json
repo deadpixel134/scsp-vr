@@ -80,5 +80,20 @@
     "thumbstickScrollEnabled": false,
     "scrollSensitivity": 1,
     "requireGameFocus": true
+  },
+  "contact": {
+    "enabled": false,
+    "motionEnabled": true,
+    "showLocations": false,
+    "hapticsEnabled": true,
+    "hapticStrengthPercent": 15,
+    "hapticDurationMs": 30,
+    "head": {
+      "strengthPercent": 40,
+      "durationMultiplier": 0.4,
+      "rangePercent": 75,
+      "tiltPercent": 50,
+      "stretchPercent": 45
+    }
   }
 }

@@ -1,8 +1,13 @@
 using SongPrismVR.Core;
+using System.Numerics;
 using System.Text.Json;
 
 var tests = new (string Name, Action Run)[]
 {
+    ("Contact consent is scoped and fails closed", ContactConsentTests),
+    ("Contact defaults and profile validation", ContactProfileTests),
+    ("Contact latches require observed separation per hand", ContactLatchTests),
+    ("Contact motion is bounded, local and settles", ContactMotionTests),
     ("Live copies wait for stable stereo after transitions", StableCopyTests),
     ("Logging resets once and keeps other files", LoggingMigration),
     ("Logging retries a locked log", LoggingLocked),
@@ -93,6 +98,135 @@ foreach (var test in tests)
 
 Console.WriteLine($"Executed {tests.Length} tests; failures: {failed}");
 return failed == 0 ? 0 : 1;
+
+static void ContactConsentTests()
+{
+    string root = Directory.CreateTempSubdirectory("scsp-contact-").FullName;
+    try
+    {
+        string path = Path.Combine(root, "character-contact-consent.txt");
+        False(ContactConsent.IsAccepted(root));
+        File.WriteAllText(path, "character-contact-v2");
+        False(ContactConsent.IsAccepted(root));
+        True(ContactConsent.TryAccept(root));
+        True(ContactConsent.IsAccepted(root));
+        False(ContactConsent.IsAccepted(Path.Combine(root, "another-user")));
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            False(ContactConsent.IsAccepted(root));
+            False(ContactConsent.TryAccept(root));
+        }
+        File.AppendAllText(path, "!");
+        False(ContactConsent.IsAccepted(root));
+        False(ContactConsent.TryAccept(path));
+        var request = new ContactSettings { Enabled = true, ShowLocations = true };
+        False(ContactSettings.Gated(request, false).Enabled);
+        False(ContactSettings.Gated(request, false).ShowLocations);
+        True(ContactSettings.Gated(request, true).Enabled);
+        False(ContactSettings.Gated(null, true).Enabled);
+        False(JsonSerializer.Serialize(request).Contains("consent", StringComparison.OrdinalIgnoreCase));
+    }
+    finally { Directory.Delete(root, true); }
+}
+
+static void ContactProfileTests()
+{
+    var profile = VrSettingsValidator.Validate(JsonSerializer.Deserialize<VrSettings>("{}")).Settings;
+    var s = profile.Contact;
+    False(s.Enabled);
+    False(s.ShowLocations);
+    True(s.HapticsEnabled && s.MotionEnabled);
+    Equal(15d, s.HapticStrengthPercent);
+    Equal(30d, s.HapticDurationMs);
+    Equal(40d, s.Head.StrengthPercent);
+    Equal(.4, s.Head.DurationMultiplier);
+    Equal(75d, s.Head.RangePercent);
+    Equal(50d, s.Head.TiltPercent);
+    Equal(45d, s.Head.StretchPercent);
+    foreach (string invalid in new[] { "-0", "-1", "", "NaN", "Infinity", "1e999", "1e-999", "1,1" })
+        False(ContactSettings.TryParseNumber(invalid, out _));
+    True(ContactSettings.TryParseNumber("1.5e2", out double value));
+    Equal(150d, value);
+    s.Enabled = true;
+    s.Head.DurationMultiplier = .01;
+    s.Head.StrengthPercent = 1000;
+    s.Head.TiltPercent = 0;
+    True(s.IsValid());
+    var copy = VrSettingsValidator.Validate(JsonSerializer.Deserialize<VrSettings>(JsonSerializer.Serialize(profile)));
+    False(copy.UsedFallback);
+    Equal(1000d, copy.Settings.Contact.Head.StrengthPercent);
+    foreach (double n in new[] { 0, -1, double.NaN, 1e-60, 1e60 })
+    {
+        s.Head.DurationMultiplier = n;
+        False(s.IsValid());
+        False(VrSettingsValidator.Validate(profile).Settings.Contact.Enabled);
+    }
+    s.Head.DurationMultiplier = 10;
+    s.HapticStrengthPercent = 101;
+    False(s.IsValid());
+    s.HapticStrengthPercent = 0;
+    foreach (double n in new[] { -1, 1e-7, 1e13, double.NaN })
+    {
+        s.HapticDurationMs = n;
+        False(s.IsValid());
+    }
+    s.HapticDurationMs = 0;
+    True(s.IsValid());
+    s.Head = null!;
+    False(s.IsValid());
+}
+
+static void ContactLatchTests()
+{
+    ContactLatch latch = new();
+    Equal(1, latch.Update(1, 3));
+    Equal(0, latch.Update(1, 3));
+    Equal(2, latch.Update(3, 3));
+    Equal(0, latch.Update(2, 2));
+    Equal(0, latch.Update(0, 0));
+    Equal(0, latch.Update(3, 3));
+    Equal(0, latch.Update(2, 3));
+    Equal(1, latch.Update(3, 3));
+    Equal(0, latch.Update(0, 3));
+    Equal(3, latch.Update(3, 3));
+}
+
+static void ContactMotionTests()
+{
+    var s = new ContactResponse();
+    var hand = new Vector3(-.07f, 0, 0);
+    Equal(0, ContactMotion.Measure(default, .1f, null, hand * 2, out _));
+    Equal(2, ContactMotion.Measure(default, .1f, null, Vector3.Zero, out Vector3 exact));
+    Equal(Vector3.Zero, exact);
+    Equal(3, ContactMotion.Measure(default, .1f, hand, -hand, out Vector3 sum));
+    Equal(Vector3.Zero, sum);
+    Equal(1, ContactMotion.Measure(default, .1f, hand, null, out Vector3 push));
+    Near(.03f, push.X);
+    foreach (int hz in new[] { 30, 60, 120 })
+    {
+        var spring = new ContactMotion();
+        for (int i = 0; i < hz; i++) spring.Step(push, s, 1f / hz);
+        Near(.012f, spring.Offset.X);
+        True(spring.Scale.Y > 1 && spring.Rotation.Z < 0);
+        spring.Step(default, s, 1f / hz);
+        True(spring.Moving);
+        for (int i = 0; i < 2 * hz; i++) spring.Step(default, s, 1f / hz);
+        False(spring.Moving);
+        Equal(Vector3.Zero, spring.Offset);
+        Equal(Quaternion.Identity, spring.Rotation);
+        Equal(Vector3.One, spring.Scale);
+    }
+    var motion = new ContactMotion();
+    s.StrengthPercent = 1000;
+    s.RangePercent = 10;
+    s.TiltPercent = s.StretchPercent = 0;
+    motion.Step(push, s, .1f);
+    Near(.003f, motion.Offset.Length());
+    Equal(Quaternion.Identity, motion.Rotation);
+    Equal(Vector3.One, motion.Scale);
+    motion.Reset();
+    False(motion.Moving);
+}
 
 static void ComPointerGuardRejectsInvalidValues()
 {

@@ -54,6 +54,14 @@ The activator and tracked hand can be set independently, including left/right Gr
 
 Live normally reflects head position and rotation (6DoF) and does not synchronize your position to the game's camera. To follow the camera position, use **Synchronize to game camera position** in **VR / Rendering**, then save and restart. This changes the Live position policy; it is not a stick-click action.
 
+## Contact motion
+
+Close the game and open **Contact motion** in the configurator. Read the notice to the end. If you agree, select **I agree**, turn on **Enable contact**, save and restart. Consent belongs to the current Windows user. Profiles and other games cannot grant it.
+
+In a supported 3D scene, close the hand panel, move within reach and bring either grip near the character’s head. No button press is needed. **Show contact points** is off by default. Teal marks a free controller and orange indicates contact. Each hand pulses once on entry (15%, 30 ms) and must leave all heads before another pulse.
+
+Under **Head**, the defaults are strength 40%, duration 0.4×, maximum travel 75%, maximum tilt 50% and stretch 45%. Use a decimal point. Duration must be positive. Percentages must be nonnegative and pulse strength cannot exceed 100%. The motion settles back to the current animation. The shared Head bone must be visible to the game. A flat screen or an unrecognized rig has no reaction.
+
 ## Change and preserve settings
 
 Close the game before saving. Select the correct game directory in the configurator, adjust values, select **Save**, and relaunch. Opening the configurator also runs its [automatic update check](INSTALLATION.md#update), including prereleases, without an Update / Later prompt.
@@ -64,6 +72,7 @@ Close the game before saving. Select the correct game directory in the configura
 | Space / Scale | Separate Live/non-Live character/world size (default 100%), automatic or manual eye/head/stick movement scales |
 | Hand panel | Panel/pointer hands, initial visibility, viewer-facing, offsets, maximum dimensions, rotation, toggle button |
 | Input | Click/back binding, trigger click, optional stick scroll, foreground requirement, movement, world drag, view turn |
+| Contact motion | Head contact with either controller, motion, contact points and pulses (off until enabled) |
 
 Increase render scale gradually: above 1.00, rendering exceeds the OpenXR-recommended resolution and GPU load increases. VFX is **all off by default**; individual effects can be selected manually. Spatial profiles change perceived scale and movement, so tune them separately from image resolution. Automatic spatial scaling compensates inversely for character/world size.
 
