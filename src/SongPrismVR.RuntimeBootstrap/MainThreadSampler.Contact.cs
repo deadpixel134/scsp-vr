@@ -7,7 +7,7 @@ namespace Doorstop;
 
 internal sealed partial class MainThreadSampler
 {
-    private readonly ContactSettings _contact = VrSettingsRuntime.Current.Contact;
+    private ContactSettings _contact => _frameSettings!.Contact;
     private readonly List<ContactTarget> _contactTargets = new();
     private readonly Dictionary<string, IntPtr> _transformCalls = new();
     private readonly ContactLatch _contactLatch = new();

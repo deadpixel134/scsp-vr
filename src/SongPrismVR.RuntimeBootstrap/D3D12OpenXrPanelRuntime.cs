@@ -27,7 +27,7 @@ internal sealed class D3D12OpenXrRequirements
         $"0x{AdapterLuidHighPart:x8}:{AdapterLuidLowPart:x8}";
 }
 
-internal static class D3D12OpenXrPanelRuntime
+internal static partial class D3D12OpenXrPanelRuntime
 {
     private static readonly object LogLock = new();
     private static DateTimeOffset _nextStereoViewDiagnosticUtc = DateTimeOffset.MinValue;
@@ -85,7 +85,7 @@ internal static class D3D12OpenXrPanelRuntime
     private const int XrPrimaryStereoViewConfiguration = 2;
     private const int XrSwapchainUsageColorAttachment = 1;
     private const int XrSwapchainUsageTransferDst = 16;
-    private const ulong XrCompositionLayerBlendTextureSourceAlphaBit = 1;
+    private const ulong XrCompositionLayerBlendTextureSourceAlphaBit = 2;
     private const ulong XrCompositionLayerUnpremultipliedAlphaBit = 4;
     private const int MaxExtensionNameSize = 128;
     private const int MaxApplicationNameSize = 128;
@@ -504,7 +504,7 @@ internal static class D3D12OpenXrPanelRuntime
                 : new VrPointerInput(VrSettingsRuntime.Current.Input);
             OpenXrWorldDragInput? worldDragInput = controllerActions is null
                 ? null
-                : new OpenXrWorldDragInput(VrSettingsRuntime.Current);
+                : new OpenXrWorldDragInput();
             PanelResources? handPanel = null;
             if (controllerActions is not null)
             {
@@ -779,6 +779,10 @@ internal static class D3D12OpenXrPanelRuntime
         PendingEyeCopy? pendingEyeCopy = null;
         bool prefetchEnabled = true;
         bool eyeConsumerDisabled = false;
+        SettingsMenu menu = new(RuntimeProbe.GetLogPath());
+        using SettingsLayers settingsLayers = new();
+        long lastPanelPoseAt = 0;
+        OpenXrControllerPose? lastPanelPose = null;
         DateTimeOffset nextControllerFailureUtc = DateTimeOffset.MinValue;
         DateTimeOffset nextHandPanelCopyFailureUtc = DateTimeOffset.MinValue;
         DateTimeOffset nextCursorFailureUtc = DateTimeOffset.MinValue;
@@ -869,7 +873,7 @@ internal static class D3D12OpenXrPanelRuntime
             layerPointer = Marshal.AllocHGlobal(Marshal.SizeOf<XrCompositionLayerQuad>());
             handLayerPointer = Marshal.AllocHGlobal(Marshal.SizeOf<XrCompositionLayerQuad>());
             layersPointer = Marshal.AllocHGlobal(IntPtr.Size);
-            flatLayersPointer = Marshal.AllocHGlobal(2 * IntPtr.Size);
+            flatLayersPointer = Marshal.AllocHGlobal(3 * IntPtr.Size);
             projectionViewsPointer = Marshal.AllocHGlobal(
                 2 * Marshal.SizeOf<XrCompositionLayerProjectionView>());
             projectionLayerPointer = Marshal.AllocHGlobal(
@@ -952,7 +956,8 @@ internal static class D3D12OpenXrPanelRuntime
                         controllerFrame = controllerActions.Update(
                             frameState.PredictedDisplayTime,
                             viewSpace,
-                            worldSpace);
+                            worldSpace,
+                            menu.Visible);
                     }
                     catch (Exception exception)
                     {
@@ -966,6 +971,19 @@ internal static class D3D12OpenXrPanelRuntime
                             });
                         }
                     }
+                }
+                if (!controllerFrame.ActionsFocused) controllerActions?.CancelGesture();
+                try { menu.Update(controllerFrame, frameState.ShouldRender != 0); }
+                catch (Exception error)
+                {
+                    menu.Close();
+                    Append("vr-settings-input-failure", error);
+                }
+                bool blockInput = menu.BlocksGameInput || !controllerFrame.ActionsFocused;
+                if (blockInput)
+                {
+                    OpenXrLocomotionStateRegistry.Clear();
+                    controllerFrame = default;
                 }
                 OpenXrLocomotionStateRegistry.Update(
                     controllerFrame.LocomotionThumbstickActive,
@@ -1112,11 +1130,19 @@ internal static class D3D12OpenXrPanelRuntime
                         });
                     }
 
-                    if (stereoLayerReady &&
-                        handPanel is not null &&
-                        controllerFrame.PanelEnabled &&
-                        controllerFrame.PanelPoseTracked &&
-                        locatedViews is not null)
+                    // Keep the last tracked pose only for the configured grace period.
+                    // A stale pose may be displayed but cannot accept clicks.
+                    long nowMs = Environment.TickCount64;
+                    if (!controllerFrame.PanelEnabled || !stereoLayerReady) lastPanelPose = null;
+                    else if (controllerFrame.PanelPoseTracked)
+                    {
+                        lastPanelPose = controllerFrame.PanelPose;
+                        lastPanelPoseAt = nowMs;
+                    }
+                    else if (nowMs - lastPanelPoseAt >= VrSettingsRuntime.Current.Panel.VisibilityHysteresisMilliseconds)
+                        lastPanelPose = null;
+                    if (stereoLayerReady && handPanel is not null &&
+                        lastPanelPose.HasValue && locatedViews is not null)
                     {
                         try
                         {
@@ -1126,7 +1152,7 @@ internal static class D3D12OpenXrPanelRuntime
                                 ref handLayer,
                                 handPanel,
                                 viewSpace,
-                                controllerFrame.PanelPose,
+                                lastPanelPose.Value,
                                 locatedViews.Value.Left,
                                 locatedViews.Value.Right,
                                 VrSettingsRuntime.Current.Panel);
@@ -1136,7 +1162,7 @@ internal static class D3D12OpenXrPanelRuntime
                                 fDeleteOld: false);
                             float handPointerU = 0f;
                             float handPointerV = 0f;
-                            bool handPointerHit =
+                            bool handPointerHit = controllerFrame.PanelPoseTracked &&
                                 pointerInput is not null &&
                                 controllerFrame.PointerAimTracked &&
                                 TryIntersectPanel(
@@ -1335,14 +1361,20 @@ internal static class D3D12OpenXrPanelRuntime
                     }
                 }
 
-                bool pointerHitPresentedPanel =
+                // The hand layer is hidden while editing, so at most two game
+                // layers precede the settings and cursor quads.
+                if (frameShouldRender && menu.Visible)
+                    submittedLayerCount = settingsLayers.Render(menu, loader, session, viewSpace,
+                        device, queue, submittedLayers, submittedLayerCount, acquireImage, waitImage, releaseImage);
+
+                bool pointerHitPresentedPanel = !blockInput &&
                     presentedPanelLayerPointer != IntPtr.Zero && pointerHit;
-                controllerActions?.UpdateContact(stereoLayerReady && frameShouldRender &&
+                controllerActions?.UpdateContact(!blockInput && stereoLayerReady && frameShouldRender &&
                     locatedViews is { Tracked: true });
                 worldDragInput?.Update(
                     controllerFrame,
                     pointerHitPresentedPanel,
-                    stereoLayerReady);
+                    !blockInput && stereoLayerReady);
 
                 XrFrameEndInfo frameEndInfo = new()
                 {

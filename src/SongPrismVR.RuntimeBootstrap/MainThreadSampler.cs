@@ -40,18 +40,19 @@ internal sealed partial class MainThreadSampler
     private readonly string _stereoVisualEffectMode;
     private readonly VrManualVisualEffectSettings _manualVisualEffects;
     private readonly float _stereoRenderResolutionScale;
-    private readonly float _stereoWorldEyeOffsetScale;
-    private readonly VrSpatialScaleProfile _liveSpatialProfile;
-    private readonly VrSpatialScaleProfile _nonLiveSpatialProfile;
-    private readonly bool _liveSixDofEnabled;
-    private readonly bool _locomotionEnabled;
-    private readonly bool _viewTurnEnabled;
-    private readonly bool _worldDragEnabled;
-    private readonly VrHand _locomotionHand;
-    private readonly float _locomotionSpeed;
-    private readonly VrViewTurnMode _viewTurnMode;
-    private readonly float _viewTurnSpeed;
-    private readonly int _viewSnapAngleDegrees;
+    private VrSettings? _frameSettings;
+    private float _stereoWorldEyeOffsetScale;
+    private VrSpatialScaleProfile _liveSpatialProfile = null!;
+    private VrSpatialScaleProfile _nonLiveSpatialProfile = null!;
+    private bool _liveSixDofEnabled;
+    private bool _locomotionEnabled;
+    private bool _viewTurnEnabled;
+    private bool _worldDragEnabled;
+    private VrHand _locomotionHand;
+    private float _locomotionSpeed;
+    private VrViewTurnMode _viewTurnMode;
+    private float _viewTurnSpeed;
+    private int _viewSnapAngleDegrees;
     private readonly FrameCountDelegate _replacement;
     private readonly DrawFlareDelegate _drawFlareReplacement;
     private readonly VlPostProcessRenderDelegate _vlPostProcessRenderReplacement;
@@ -354,20 +355,15 @@ internal sealed partial class MainThreadSampler
     private bool _portraitResolutionRestorePending;
     private long _portraitResolutionRestoreAfterMilliseconds;
 
-    public MainThreadSampler(Il2CppApi api, IntPtr domain, string logPath)
+    private void ApplyFrameSettings(VrSettings settings)
     {
-        _api = api;
-        _domain = domain;
-        _logPath = logPath;
-        VrSettings settings = VrSettingsRuntime.Current;
-        _stereoVisualEffectMode = settings.Render.VisualEffectMode;
-        _manualVisualEffects = settings.Render.ManualVisualEffects;
-        _stereoRenderResolutionScale = settings.Render.EyeRenderScale;
+        if (ReferenceEquals(settings, _frameSettings)) return;
+        _frameSettings = settings;
         _stereoWorldEyeOffsetScale = settings.Render.WorldEyeOffsetScale;
         _liveSpatialProfile = settings.Spatial.Live;
         _nonLiveSpatialProfile = settings.Spatial.NonLive;
-        _stereoSpatialProfileKind = StereoSpatialProfileKind.Live;
-        _stereoSpatialMultipliers = SpatialScaleResolver.Resolve(_liveSpatialProfile);
+        _stereoSpatialMultipliers = SpatialScaleResolver.Resolve(
+            _stereoSpatialProfileKind == StereoSpatialProfileKind.NonLive ? _nonLiveSpatialProfile : _liveSpatialProfile);
         _liveSixDofEnabled = settings.Tracking.LiveSixDofEnabled;
         _locomotionEnabled = settings.Tracking.LocomotionEnabled;
         _viewTurnEnabled = settings.Tracking.ViewTurnEnabled.GetValueOrDefault(
@@ -378,6 +374,19 @@ internal sealed partial class MainThreadSampler
         _viewTurnMode = settings.Tracking.ViewTurnMode;
         _viewTurnSpeed = settings.Tracking.ViewTurnSpeed;
         _viewSnapAngleDegrees = settings.Tracking.ViewSnapAngleDegrees;
+    }
+
+    public MainThreadSampler(Il2CppApi api, IntPtr domain, string logPath)
+    {
+        _api = api;
+        _domain = domain;
+        _logPath = logPath;
+        VrSettings settings = VrSettingsRuntime.Current;
+        _stereoVisualEffectMode = settings.Render.VisualEffectMode;
+        _manualVisualEffects = settings.Render.ManualVisualEffects;
+        _stereoRenderResolutionScale = settings.Render.EyeRenderScale;
+        _stereoSpatialProfileKind = StereoSpatialProfileKind.Live;
+        ApplyFrameSettings(settings);
         _replacement = OnFrameCount;
         _drawFlareReplacement = OnDrawFlare;
         _vlPostProcessRenderReplacement = OnVlPostProcessRender;
@@ -827,6 +836,12 @@ internal sealed partial class MainThreadSampler
             }
         }
 
+        VrSettings latest = VrSettingsRuntime.Current;
+        if (!ReferenceEquals(latest, _frameSettings))
+        {
+            ResetContact(coreImage);
+            ApplyFrameSettings(latest);
+        }
         bool concreteLiveScene = IsConcreteLive3DScene(scene);
         bool liveStereoEligible =
             concreteLiveScene &&

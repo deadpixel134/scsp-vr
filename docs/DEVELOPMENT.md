@@ -24,7 +24,9 @@ The source targets Windows x64, the DMM PC game, Direct3D 12 OpenXR, and Oculus 
 - Stereo depends on recognized scene camera/UI layouts. Unknown or changing layouts can use the safe flat-panel path. Game updates can invalidate those assumptions.
 - Runtime startup is designed to fail open so the normal game can continue, but not every failure path is user VR validated.
 - World drag is enabled in the source and packaged defaults. Existing explicit `false` settings remain disabled; omitted fields use the new enabled default. Its activators can conflict with panel toggling or trigger clicks. See [controls](en/USAGE.md).
-- This controller implementation has no stick-click recenter/camera-follow actions, in-headset settings menu, or direct-touch UI. Optional stick scrolling exists and is off by default.
+- The configured hand-panel button drives a short release or an 800 ms settings hold. The D3D12 frame loop submits the settings quad and a separate cursor in VIEW space, replacing the hand layer while editing. It suppresses pointer, locomotion, turning, dragging and contact input until release.
+- Run `dotnet run --project tests/SongPrismVR.Runtime.Tests -c Release` on Windows to exercise the settings editor, gesture handling, ray input, rasterization and persistence in an isolated profile. These tests do not start the game or a physical XR session.
+- Stick-click recenter/camera-follow actions, stick scrolling and direct-touch UI are unavailable.
 
 ## Head contact in v0.1.9
 

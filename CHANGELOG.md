@@ -1,5 +1,14 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.12 — 2026-12-14
+
+- Hold the configured panel button for 800 ms to edit VR settings in the headset. A short press toggles the hand panel on release.
+- Apply settings live or save them with an atomic backup. Restart-only controls are marked. The menu shares the installer and configurator language and respects desktop contact consent.
+
+## 0.1.11 — 2026-12-14
+
+- Use the Windows display language until a language is selected for this mod. Fall back to English.
+
 ## 0.1.10 — 2026-12-14
 
 - Add optional chest, thigh and pelvis contact for compatible skinned rigs, with separate motion settings and continuous per-hand pulse tracking.

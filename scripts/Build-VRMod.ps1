@@ -40,9 +40,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Unity D3D12 native interface probe build faile
 dotnet build $runtimeProject -c Release --no-restore
 if ($LASTEXITCODE -ne 0) { throw 'Runtime bootstrap build failed.' }
 
+$runtimeTests = Join-Path $vrmodRoot 'tests\SongPrismVR.Runtime.Tests\SongPrismVR.Runtime.Tests.csproj'
+dotnet run --project $runtimeTests -c Release
+if ($LASTEXITCODE -ne 0) { throw 'VR settings runtime tests failed.' }
+
 dotnet build $configuratorProject -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Configurator build failed.' }
 dotnet build $installerProject -c Release
 if ($LASTEXITCODE -ne 0) { throw 'Installer build failed.' }
 
-Write-Host 'CHECK: SongPrismVR core/management tests and native/runtime/configurator/installer builds passed'
+Write-Host 'CHECK: SongPrismVR core/management/runtime tests and native/runtime/configurator/installer builds passed'

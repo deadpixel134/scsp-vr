@@ -43,7 +43,7 @@ internal static class VrSettingsRuntime
 
             _current = Load(logPath, out string source, out IReadOnlyList<string> issues);
             _current.Contact = ContactSettings.Gated(_current.Contact,
-                _current.Contact.Enabled && ContactConsent.IsAccepted());
+                ContactConsent.IsAccepted());
             _initialized = true;
             RuntimeProbe.Append(logPath, new ProbeEvent
             {
@@ -83,6 +83,21 @@ internal static class VrSettingsRuntime
             return _current;
         }
     }
+
+    // Each thread keeps its snapshot until its next safe frame boundary.
+    internal static VrSettings Publish(VrSettings draft, string? preferences = null)
+    {
+        VrSettingsValidationResult result = VrSettingsValidator.Validate(draft);
+        if (result.UsedFallback) throw new InvalidDataException(string.Join(", ", result.Issues));
+        VrSettings snapshot = result.Settings;
+        snapshot.Contact = ContactSettings.Gated(CloneContact(snapshot.Contact), ContactConsent.IsAccepted(preferences));
+        lock (Sync) _current = snapshot;
+        return snapshot;
+    }
+
+    // The validator copies every section except Contact, which has nested mutable responses.
+    internal static ContactSettings CloneContact(ContactSettings source) =>
+        JsonSerializer.Deserialize<ContactSettings>(JsonSerializer.Serialize(source, JsonOptions), JsonOptions)!;
 
     internal static string GetSettingsPath(string logPath)
     {

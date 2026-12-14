@@ -38,7 +38,9 @@ internal readonly record struct OpenXrControllerFrame(
     float LocomotionThumbstickY,
     bool ViewTurnThumbstickActive,
     float ViewTurnThumbstickX,
-    float ViewTurnThumbstickY);
+    float ViewTurnThumbstickY,
+    bool ActionsFocused,
+    bool SettingsToggleRequested);
 
 internal sealed partial class OpenXrControllerActions : IDisposable
 {
@@ -61,8 +63,6 @@ internal sealed partial class OpenXrControllerActions : IDisposable
     private const int XrActionTypeVector2fInput = 3;
     private const int XrActionTypePoseInput = 4;
     private const ulong XrSpaceLocationPoseValidAndTracked = 0xFUL;
-    private const float GripPressThreshold = 0.72f;
-    private const float GripReleaseThreshold = 0.25f;
 
     private readonly IntPtr _actionSet;
     private readonly IntPtr _session;
@@ -85,10 +85,10 @@ internal sealed partial class OpenXrControllerActions : IDisposable
     private readonly DestroyActionDelegate _destroyAction;
     private readonly DestroyActionSetDelegate _destroyActionSet;
     private readonly IntPtr _activeActionSetPointer;
-    private readonly VrPanelSettings _panelSettings;
-    private readonly VrInputSettings _inputSettings;
-    private readonly VrTrackingSettings _trackingSettings;
-    private readonly GripToggleLatch _panelToggle;
+    private VrPanelSettings _panelSettings;
+    private VrInputSettings _inputSettings;
+    private VrTrackingSettings _trackingSettings;
+    private readonly PanelGesture _panelToggle;
     private long _nextSqueezeReadFailureLogTimestamp;
     private long _nextTriggerReadFailureLogTimestamp;
     private long _nextPrimaryReadFailureLogTimestamp;
@@ -151,11 +151,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
         _panelSettings = settings.Panel;
         _inputSettings = settings.Input;
         _trackingSettings = settings.Tracking;
-        _panelToggle = new GripToggleLatch(
-            GripPressThreshold,
-            GripReleaseThreshold,
-            Stopwatch.Frequency / 4,
-            settings.Panel.StartEnabled);
+        _panelToggle = new PanelGesture(settings.Panel.StartEnabled);
         _activeActionSetPointer = Marshal.AllocHGlobal(Marshal.SizeOf<XrActiveActionSet>());
         Marshal.StructureToPtr(
             new XrActiveActionSet { ActionSet = actionSet },
@@ -172,6 +168,8 @@ internal sealed partial class OpenXrControllerActions : IDisposable
     public IntPtr RightAimSpace { get; }
 
     public bool PanelEnabled => _panelToggle.Enabled;
+
+    public void CancelGesture() => _panelToggle.Cancel();
 
     public static OpenXrControllerActions? TryCreate(
         IntPtr loader,
@@ -276,7 +274,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
                 Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/left/input/thumbstick")),
                 Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/right/input/thumbstick"))
             };
-            if (settings.Contact.Enabled && settings.Contact.HapticsEnabled)
+            if (ContactConsent.IsAccepted())
             {
                 try
                 {
@@ -424,8 +422,21 @@ internal sealed partial class OpenXrControllerActions : IDisposable
     public OpenXrControllerFrame Update(
         long predictedDisplayTime,
         IntPtr panelBaseSpace,
-        IntPtr worldBaseSpace)
+        IntPtr worldBaseSpace,
+        bool menuVisible)
     {
+        VrSettings settings = VrSettingsRuntime.Current;
+        if (!ReferenceEquals(settings.Panel, _panelSettings))
+        {
+            if (_panelSettings.PanelHand != settings.Panel.PanelHand ||
+                _panelSettings.ToggleBinding != settings.Panel.ToggleBinding)
+                _panelToggle.Cancel();
+            _panelSettings = settings.Panel;
+            _inputSettings = settings.Input;
+            _trackingSettings = settings.Tracking;
+            _contactSettings = settings.Contact;
+            ContactInput.Clear();
+        }
         _contactFrame = default;
         XrActionsSyncInfo syncInfo = new()
         {
@@ -493,10 +504,9 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             toggleActive = toggleButton.IsActive != 0;
             toggleValue = toggleButton.CurrentState != 0 ? 1f : 0f;
         }
-        if (_panelToggle.Update(
-                toggleActive,
-                toggleValue,
-                Stopwatch.GetTimestamp()))
+        PanelGesture.Action gesture = _panelToggle.Update(toggleActive, toggleValue,
+            Environment.TickCount64, menuVisible);
+        if (gesture == PanelGesture.Action.HandPanel)
         {
             Log(
                 PanelEnabled ? "hand-panel-enabled" : "hand-panel-disabled",
@@ -615,7 +625,9 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             locomotionActive ? locomotionThumbstick.CurrentState.Y : 0f,
             viewTurnActive,
             viewTurnActive ? viewTurnThumbstick.CurrentState.X : 0f,
-            viewTurnActive ? viewTurnThumbstick.CurrentState.Y : 0f);
+            viewTurnActive ? viewTurnThumbstick.CurrentState.Y : 0f,
+            true,
+            gesture == PanelGesture.Action.Settings);
     }
 
     private ulong PathForHand(VrHand hand) =>
