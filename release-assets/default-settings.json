@@ -21,7 +21,7 @@
   "tracking": {
     "liveSixDofEnabled": true,
     "locomotionEnabled": true,
-    "locomotionHand": "right",
+    "locomotionHand": "left",
     "locomotionSpeed": 1.95,
     "viewTurnEnabled": true,
     "worldDrag": {

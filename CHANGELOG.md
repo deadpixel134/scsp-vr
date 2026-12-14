@@ -1,5 +1,9 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.8 — 2026-12-14
+
+- Use the left stick for movement and the right stick for turning and tilting on new installs and resets. Updates preserve the saved movement hand and other settings.
+
 ## 0.1.7 — 2026-12-14
 
 - Overlap stereo copies with the wait for the next XR frame once 3D Live delivers complete pairs consistently. Keep the existing synchronization path during transitions and when the source changes.
