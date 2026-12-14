@@ -172,6 +172,26 @@ static void ContactProfileTests()
     }
     s.HapticDurationMs = 0;
     True(s.IsValid());
+    var legacy = JsonSerializer.Deserialize<ContactSettings>(
+        "{\"Enabled\":true,\"Head\":{\"StrengthPercent\":60}}")!;
+    True(legacy.IsValid());
+    False(legacy.BodyEnabled);
+    Equal(60d, legacy.Head.StrengthPercent);
+    Equal(40d, legacy.Chest.StrengthPercent);
+
+    s.BodyEnabled = true;
+    s.Chest.StrengthPercent = 25;
+    s.Thighs.RangePercent = 50;
+    s.Pelvis.StretchPercent = 10;
+    var regions = JsonSerializer.Deserialize<ContactSettings>(JsonSerializer.Serialize(s))!;
+    True(regions.IsValid() && regions.BodyEnabled);
+    Equal(25d, regions.Chest.StrengthPercent);
+    Equal(50d, regions.Thighs.RangePercent);
+    Equal(10d, regions.Pelvis.StretchPercent);
+    False(ContactSettings.Gated(regions, false).BodyEnabled);
+    regions.Thighs.DurationMultiplier = 0;
+    False(regions.IsValid());
+
     s.Head = null!;
     False(s.IsValid());
 }

@@ -1,5 +1,9 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.10 — 2026-12-14
+
+- Add optional chest, thigh and pelvis contact for compatible skinned rigs, with separate motion settings and continuous per-hand pulse tracking.
+
 ## 0.1.9 — 2026-12-14
 
 - Add opt-in head contact for both tracked controllers in stereo scenes. Configure head motion, optional contact points and per-hand entry pulses. Consent is per Windows user and independent of presets.

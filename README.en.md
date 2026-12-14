@@ -101,7 +101,7 @@ Choose **Korean, English, or Japanese** in the app.
 | Live viewpoint | Synchronize to game camera position — off by default |
 | Hand panel | Panel and pointer hands, initial visibility, position, size, rotation, toggle button |
 | Controls | Click/back buttons, trigger click, optional stick scroll, movement hand and speed, world drag, independent view turning |
-| Contact motion | Head contact with either controller, motion, contact points and pulses (off until enabled) |
+| Contact motion | Head contact with either controller, optional chest, thigh and pelvis contact, and adjustable motion and pulses |
 | Visual effects | VFX preset and individual effects — all off by default |
 
 To move with the right stick and turn with the left, set the movement hand to **Right**. Default movement speed is 1.95 m/s. Snap angles of 15° / 30° / 45° / 60° and smooth turning are available. Settings are stored in `game directory\vrmod\config\settings.json`. See the [usage guide](docs/en/USAGE.md) for details.

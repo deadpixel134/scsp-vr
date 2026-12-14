@@ -5,12 +5,17 @@ namespace SongPrismVR.Core;
 public sealed class ContactSettings
 {
     public bool Enabled { get; set; }
+    public bool BodyEnabled { get; set; }
     public bool MotionEnabled { get; set; } = true;
     public bool ShowLocations { get; set; }
     public bool HapticsEnabled { get; set; } = true;
     public double HapticStrengthPercent { get; set; } = 15;
     public double HapticDurationMs { get; set; } = 30;
     public ContactResponse Head { get; set; } = new();
+
+    public ContactResponse Chest { get; set; } = new();
+    public ContactResponse Thighs { get; set; } = new();
+    public ContactResponse Pelvis { get; set; } = new();
 
     internal static bool Nonnegative(double n) => double.IsFinite(n) && BitConverter.DoubleToInt64Bits(n) >= 0;
 
@@ -28,7 +33,8 @@ public sealed class ContactSettings
             (HapticStrengthPercent == 0 || (float)(HapticStrengthPercent / 100) > 0) &&
             Nonnegative(HapticDurationMs) && ns < 9223372036854775808d &&
             (HapticDurationMs == 0 || ns >= 1) &&
-            Head?.IsValid() == true;
+            Head?.IsValid() == true && Chest?.IsValid() == true &&
+            Thighs?.IsValid() == true && Pelvis?.IsValid() == true;
     }
 
     public static ContactSettings Gated(ContactSettings? requested, bool accepted) =>
