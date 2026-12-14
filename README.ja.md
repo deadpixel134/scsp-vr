@@ -10,6 +10,8 @@ Arca.live VRチャンネル: [VRチャンネル](https://arca.live/b/vrshits)\
 
 [リリースをダウンロード](https://github.com/deadpixel134/scsp-vr/releases) · [詳しいインストール手順](docs/ja/INSTALLATION.md) · [詳しい操作方法](docs/ja/USAGE.md) · [不具合報告](https://github.com/deadpixel134/scsp-vr/issues)
 
+インストーラーと設定アプリは、初回起動時に Windows の表示言語を使用します。未対応の言語の場合は英語で表示します。選択した言語はこの MOD に保存され、更新後も維持されます。
+
 ## 必要なものと対応環境
 
 - Windows x64と、正常に動作するSong for Prismの**DMM PC版**。Steam版・モバイル版には対応していません。

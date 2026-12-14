@@ -10,6 +10,8 @@ An unofficial OpenXR VR mod for the DMM PC version of **THE iDOLM@STER Shiny Col
 
 [Download a release](https://github.com/deadpixel134/scsp-vr/releases) · [Full installation guide](docs/en/INSTALLATION.md) · [Full controls guide](docs/en/USAGE.md) · [Report an issue](https://github.com/deadpixel134/scsp-vr/issues)
 
+The installer and settings app use your Windows display language until you choose another language. Unsupported languages default to English. Your choice is saved for this mod across updates.
+
 ## Requirements and support
 
 - Windows x64 and a working **DMM PC edition** of Song for Prism. Steam and mobile editions are unsupported.
