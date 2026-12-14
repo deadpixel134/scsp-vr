@@ -28,14 +28,23 @@ These are the packaged defaults for a fresh installation with Touch-style contro
 | Point at the panel | Right controller aim |
 | Click / drag | A or right trigger; hold while moving to drag |
 | Back | B, while pointing at a panel; sends `Esc` |
-| Show / hide the stereo hand panel | Left Grip; release before toggling again |
+| Show / hide the stereo hand panel | Tap and release left Grip |
+| Open / close VR settings | Hold left Grip for about 0.8 seconds |
 | Move | Left stick, head-relative direction |
 | Turn | Right stick, 30° snap |
 | World drag | Hold right Grip and move the right hand |
 
 Bring the game window to the foreground for clicks and back input. The pointer must intersect a presented panel. If the trigger shakes your aim, try **A**. A mouse can also operate the game. With the pointer hand changed to the left, the default primary/secondary face-button choices correspond to **X/Y** rather than A/B. Buttons can be reassigned in settings.
 
-Thumbstick scrolling is **off by default**, but an optional setting sends mouse-wheel input from the pointer hand's stick. If this shares the movement stick, the same input can also move you; leave it off unless you need it. Direct hand touch, stick-click recenter/camera-follow toggles, and an in-headset settings menu are not provided by this controller implementation.
+## In-headset VR settings
+
+**Hold left Grip for about 0.8 seconds** to open VR settings. A short press toggles the hand panel on release. If you changed the panel hand or toggle button, use your assigned control. Settings are available in both flat and stereo views.
+
+Point with the opposite hand and use the click button or the trigger if enabled. Select **Previous / Next** to change pages and **− / +** to edit values. **Defaults** resets the draft. **Apply** changes this session. **Save** also keeps changes for future launches. Save and restart the game to change VR startup, eye render resolution, initial hand panel visibility or logging.
+
+**Cancel / Close**, Back or another long press discards unapplied edits. The menu consumes controller input while open. Release the controls to resume game input.
+
+Use the top-right language button to switch between Korean, English and Japanese. The choice is shared immediately with the SCSP installer and configurator. Contact settings appear only after initial consent in the desktop configurator.
 
 ## Movement and fine positioning
 
@@ -73,7 +82,7 @@ Close the game before saving. Select the correct game directory in the configura
 | VR / Rendering | Enable VR, per-eye render scale 0.50–2.00 (default 0.65), world eye offset, Live camera-position synchronization, VFX |
 | Space / Scale | Separate Live/non-Live character/world size (default 100%), automatic or manual eye/head/stick movement scales |
 | Hand panel | Panel/pointer hands, initial visibility, viewer-facing, offsets, maximum dimensions, rotation, toggle button |
-| Input | Click/back binding, trigger click, optional stick scroll, foreground requirement, movement, world drag, view turn |
+| Input | Click/back binding, trigger click, foreground requirement, movement, world drag, view turn |
 | Contact motion | Head contact with either controller, optional chest, thigh and pelvis contact, and adjustable motion and pulses |
 
 Increase render scale gradually: above 1.00, rendering exceeds the OpenXR-recommended resolution and GPU load increases. VFX is **all off by default**; individual effects can be selected manually. Spatial profiles change perceived scale and movement, so tune them separately from image resolution. Automatic spatial scaling compensates inversely for character/world size.

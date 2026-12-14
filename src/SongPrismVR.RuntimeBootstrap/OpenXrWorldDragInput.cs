@@ -5,18 +5,8 @@ namespace Doorstop;
 internal sealed class OpenXrWorldDragInput
 {
     private const int MaximumFrameGapMilliseconds = 250;
-    private readonly VrWorldDragSettings _settings;
-    private readonly VrPanelSettings _panelSettings;
-    private readonly VrInputSettings _inputSettings;
     private readonly VrWorldDragState _state = new();
     private long _lastUpdateMilliseconds;
-
-    public OpenXrWorldDragInput(VrSettings settings)
-    {
-        _settings = settings.Tracking.WorldDrag;
-        _panelSettings = settings.Panel;
-        _inputSettings = settings.Input;
-    }
 
     public void Update(
         OpenXrControllerFrame frame,
@@ -29,6 +19,7 @@ internal sealed class OpenXrWorldDragInput
             return;
         }
 
+        VrSettings settings = VrSettingsRuntime.Current;
         long now = Environment.TickCount64;
         if (_lastUpdateMilliseconds != 0 &&
             now - _lastUpdateMilliseconds > MaximumFrameGapMilliseconds)
@@ -38,21 +29,21 @@ internal sealed class OpenXrWorldDragInput
         _lastUpdateMilliseconds = now;
 
         bool panelConsumesLeftGrip =
-            _panelSettings.ToggleBinding == PanelToggleBinding.Grip &&
-            _panelSettings.PanelHand == VrHand.Left;
+            settings.Panel.ToggleBinding == PanelToggleBinding.Grip &&
+            settings.Panel.PanelHand == VrHand.Left;
         bool panelConsumesRightGrip =
-            _panelSettings.ToggleBinding == PanelToggleBinding.Grip &&
-            _panelSettings.PanelHand == VrHand.Right;
+            settings.Panel.ToggleBinding == PanelToggleBinding.Grip &&
+            settings.Panel.PanelHand == VrHand.Right;
         bool pointerConsumesTrigger = pointerHitPresentedPanel &&
-            _inputSettings.TriggerClickEnabled;
+            settings.Input.TriggerClickEnabled;
         bool pointerConsumesLeftTrigger = pointerConsumesTrigger &&
-            _panelSettings.PointerHand == VrHand.Left;
+            settings.Panel.PointerHand == VrHand.Left;
         bool pointerConsumesRightTrigger = pointerConsumesTrigger &&
-            _panelSettings.PointerHand == VrHand.Right;
+            settings.Panel.PointerHand == VrHand.Right;
 
         bool wasActive = _state.Active;
         _ = _state.Update(
-            _settings,
+            settings.Tracking.WorldDrag,
             new VrWorldDragFrame(
                 frame.LeftGripValue,
                 frame.LeftTriggerValue,

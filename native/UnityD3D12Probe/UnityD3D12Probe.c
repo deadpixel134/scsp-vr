@@ -1792,6 +1792,186 @@ cleanup:
     return (int)result;
 }
 
+/* Upload a tightly packed 32-bit image. Both the menu and the cursor use
+ * 256-byte aligned rows. Restore the state expected by the XR compositor. */
+static HRESULT UploadSurface(ID3D12Device* device, ID3D12CommandQueue* commandQueue,
+    ID3D12Resource* destination, const uint8_t* pixels, UINT width, UINT height,
+    DXGI_FORMAT format, D3D12_RESOURCE_STATES state)
+{
+    ID3D12Resource* uploadBuffer = NULL;
+    ID3D12CommandAllocator* allocator = NULL;
+    ID3D12GraphicsCommandList* commandList = NULL;
+    ID3D12Fence* fence = NULL;
+    HANDLE completionEvent = NULL;
+    D3D12_HEAP_PROPERTIES uploadHeapProperties;
+    D3D12_RESOURCE_DESC bufferDescription;
+    D3D12_RESOURCE_BARRIER barriers[2];
+    D3D12_TEXTURE_COPY_LOCATION destinationLocation;
+    D3D12_TEXTURE_COPY_LOCATION sourceLocation;
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint;
+    D3D12_RANGE mapRange;
+    void* mappedData = NULL;
+    ID3D12CommandList* commandLists[1];
+    HRESULT result;
+    UINT pixelBytes = width * height * 4u;
+
+    ZeroMemory(&uploadHeapProperties, sizeof(uploadHeapProperties));
+    uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
+    ZeroMemory(&bufferDescription, sizeof(bufferDescription));
+    bufferDescription.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+    bufferDescription.Width = pixelBytes;
+    bufferDescription.Height = 1;
+    bufferDescription.DepthOrArraySize = 1;
+    bufferDescription.MipLevels = 1;
+    bufferDescription.Format = DXGI_FORMAT_UNKNOWN;
+    bufferDescription.SampleDesc.Count = 1;
+    bufferDescription.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+    result = ID3D12Device_CreateCommittedResource(
+        device,
+        &uploadHeapProperties,
+        D3D12_HEAP_FLAG_NONE,
+        &bufferDescription,
+        D3D12_RESOURCE_STATE_GENERIC_READ,
+        NULL,
+        &SpvrIidResource,
+        (void**)&uploadBuffer);
+    if (FAILED(result))
+        goto cleanup;
+
+    mapRange.Begin = 0;
+    mapRange.End = 0;
+    result = ID3D12Resource_Map(uploadBuffer, 0, &mapRange, &mappedData);
+    if (FAILED(result))
+        goto cleanup;
+    memcpy(mappedData, pixels, pixelBytes);
+    ID3D12Resource_Unmap(uploadBuffer, 0, NULL);
+
+    result = ID3D12Device_CreateCommandAllocator(
+        device,
+        D3D12_COMMAND_LIST_TYPE_DIRECT,
+        &SpvrIidCommandAllocator,
+        (void**)&allocator);
+    if (FAILED(result))
+        goto cleanup;
+    result = ID3D12Device_CreateCommandList(
+        device,
+        0,
+        D3D12_COMMAND_LIST_TYPE_DIRECT,
+        allocator,
+        NULL,
+        &SpvrIidGraphicsCommandList,
+        (void**)&commandList);
+    if (FAILED(result))
+        goto cleanup;
+
+    barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    barriers[0].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    barriers[0].Transition.pResource = destination;
+    barriers[0].Transition.StateBefore = state;
+    barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
+    barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+    ID3D12GraphicsCommandList_ResourceBarrier(commandList, 1, barriers);
+
+    destinationLocation.pResource = destination;
+    destinationLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    destinationLocation.SubresourceIndex = 0;
+    sourceLocation.pResource = uploadBuffer;
+    sourceLocation.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    footprint.Footprint.Format = format;
+    footprint.Footprint.Width = width;
+    footprint.Footprint.Height = height;
+    footprint.Footprint.Depth = 1;
+    footprint.Footprint.RowPitch = width * 4u;
+    footprint.Offset = 0;
+    sourceLocation.PlacedFootprint = footprint;
+    ID3D12GraphicsCommandList_CopyTextureRegion(
+        commandList,
+        &destinationLocation,
+        0,
+        0,
+        0,
+        &sourceLocation,
+        NULL);
+
+    barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    barriers[1].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    barriers[1].Transition.pResource = destination;
+    barriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
+    barriers[1].Transition.StateAfter = state;
+    barriers[1].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+    ID3D12GraphicsCommandList_ResourceBarrier(commandList, 1, barriers);
+
+    result = ID3D12GraphicsCommandList_Close(commandList);
+    if (FAILED(result))
+        goto cleanup;
+
+    commandLists[0] = (ID3D12CommandList*)commandList;
+    result = ID3D12Device_CreateFence(
+        device,
+        0,
+        D3D12_FENCE_FLAG_NONE,
+        &SpvrIidFence,
+        (void**)&fence);
+    if (FAILED(result))
+        goto cleanup;
+    completionEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (!completionEvent)
+    {
+        result = HRESULT_FROM_WIN32(GetLastError());
+        goto cleanup;
+    }
+    result = ID3D12Fence_SetEventOnCompletion(fence, 1, completionEvent);
+    if (FAILED(result))
+        goto cleanup;
+    ID3D12CommandQueue_ExecuteCommandLists(commandQueue, 1, commandLists);
+    result = ID3D12CommandQueue_Signal(commandQueue, fence, 1);
+    if (FAILED(result) || WaitForSingleObject(completionEvent, 5000) != WAIT_OBJECT_0)
+    {
+        /* Completion is unknown. Do not recycle in-flight GPU resources. */
+        return FAILED(result) ? result : HRESULT_FROM_WIN32(WAIT_TIMEOUT);
+    }
+
+cleanup:
+    if (completionEvent != NULL)
+        CloseHandle(completionEvent);
+    if (uploadBuffer != NULL)
+        ID3D12Resource_Release(uploadBuffer);
+    if (commandList != NULL)
+        ID3D12GraphicsCommandList_Release(commandList);
+    if (allocator != NULL)
+        ID3D12CommandAllocator_Release(allocator);
+    if (fence != NULL)
+        ID3D12Fence_Release(fence);
+    return result;
+}
+
+__declspec(dllexport) int __stdcall spvr_upload_settings(
+    ID3D12Device* device, ID3D12CommandQueue* queue, ID3D12Resource* destination,
+    const uint8_t* pixels, UINT length, DXGI_FORMAT format)
+{
+    if (!device || !queue || !destination || !pixels)
+        return E_INVALIDARG;
+    D3D12_RESOURCE_DESC desc = GetResourceDescription(destination);
+    if (desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D ||
+        !desc.Width || desc.Width > 4096 || desc.Width % 64 != 0 ||
+        !desc.Height || desc.Height > 4096 || desc.SampleDesc.Count != 1 ||
+        desc.Width * desc.Height * 4 != length)
+        return E_INVALIDARG;
+    if (format == DXGI_FORMAT_R8G8B8A8_UNORM || format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB)
+    {
+        if (desc.Format != format && desc.Format != DXGI_FORMAT_R8G8B8A8_TYPELESS)
+            return E_INVALIDARG;
+    }
+    else if (format == DXGI_FORMAT_B8G8R8A8_UNORM || format == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB)
+    {
+        if (desc.Format != format && desc.Format != DXGI_FORMAT_B8G8R8A8_TYPELESS)
+            return E_INVALIDARG;
+    }
+    else return E_INVALIDARG;
+    return UploadSurface(device, queue, destination, pixels, (UINT)desc.Width,
+        desc.Height, format, D3D12_RESOURCE_STATE_RENDER_TARGET);
+}
+
 /* Creates one self-owned RGBA8 ring-and-dot pointer texture in
  * D3D12_RESOURCE_STATE_COMMON and waits for GPU completion before returning.
  * The caller owns the returned ID3D12Resource and may use it as a COPY_SOURCE
@@ -1804,27 +1984,12 @@ __declspec(dllexport) int __stdcall spvr_create_ring_texture(
 {
     ID3D12Device* device = (ID3D12Device*)deviceVoid;
     ID3D12CommandQueue* commandQueue = (ID3D12CommandQueue*)commandQueueVoid;
-    ID3D12Resource* uploadBuffer = NULL;
     ID3D12Resource* ringTexture = NULL;
-    ID3D12CommandAllocator* allocator = NULL;
-    ID3D12GraphicsCommandList* commandList = NULL;
-    ID3D12Fence* fence = NULL;
-    HANDLE completionEvent = NULL;
-    D3D12_HEAP_PROPERTIES uploadHeapProperties;
     D3D12_HEAP_PROPERTIES defaultHeapProperties;
-    D3D12_RESOURCE_DESC bufferDescription;
     D3D12_RESOURCE_DESC textureDescription;
-    D3D12_RESOURCE_BARRIER barriers[2];
-    D3D12_TEXTURE_COPY_LOCATION destinationLocation;
-    D3D12_TEXTURE_COPY_LOCATION sourceLocation;
-    D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint;
-    D3D12_RANGE mapRange;
-    void* mappedData = NULL;
-    ID3D12CommandList* commandLists[1];
     uint8_t* pixels = NULL;
     HRESULT result;
     UINT pixelBytes;
-
     if (outResource != NULL)
         *outResource = NULL;
     if (device == NULL || commandQueue == NULL || outResource == NULL)
@@ -1862,37 +2027,6 @@ __declspec(dllexport) int __stdcall spvr_create_ring_texture(
         }
     }
 
-    ZeroMemory(&uploadHeapProperties, sizeof(uploadHeapProperties));
-    uploadHeapProperties.Type = D3D12_HEAP_TYPE_UPLOAD;
-    ZeroMemory(&bufferDescription, sizeof(bufferDescription));
-    bufferDescription.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
-    bufferDescription.Width = pixelBytes;
-    bufferDescription.Height = 1;
-    bufferDescription.DepthOrArraySize = 1;
-    bufferDescription.MipLevels = 1;
-    bufferDescription.Format = DXGI_FORMAT_UNKNOWN;
-    bufferDescription.SampleDesc.Count = 1;
-    bufferDescription.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
-    result = ID3D12Device_CreateCommittedResource(
-        device,
-        &uploadHeapProperties,
-        D3D12_HEAP_FLAG_NONE,
-        &bufferDescription,
-        D3D12_RESOURCE_STATE_GENERIC_READ,
-        NULL,
-        &SpvrIidResource,
-        (void**)&uploadBuffer);
-    if (FAILED(result))
-        goto cleanup;
-
-    mapRange.Begin = 0;
-    mapRange.End = 0;
-    result = ID3D12Resource_Map(uploadBuffer, 0, &mapRange, &mappedData);
-    if (FAILED(result))
-        goto cleanup;
-    memcpy(mappedData, pixels, pixelBytes);
-    ID3D12Resource_Unmap(uploadBuffer, 0, NULL);
-
     ZeroMemory(&defaultHeapProperties, sizeof(defaultHeapProperties));
     defaultHeapProperties.Type = D3D12_HEAP_TYPE_DEFAULT;
     ZeroMemory(&textureDescription, sizeof(textureDescription));
@@ -1915,111 +2049,16 @@ __declspec(dllexport) int __stdcall spvr_create_ring_texture(
     if (FAILED(result))
         goto cleanup;
 
-    result = ID3D12Device_CreateCommandAllocator(
-        device,
-        D3D12_COMMAND_LIST_TYPE_DIRECT,
-        &SpvrIidCommandAllocator,
-        (void**)&allocator);
-    if (FAILED(result))
-        goto cleanup;
-    result = ID3D12Device_CreateCommandList(
-        device,
-        0,
-        D3D12_COMMAND_LIST_TYPE_DIRECT,
-        allocator,
-        NULL,
-        &SpvrIidGraphicsCommandList,
-        (void**)&commandList);
-    if (FAILED(result))
-        goto cleanup;
-
-    barriers[0].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[0].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-    barriers[0].Transition.pResource = ringTexture;
-    barriers[0].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
-    barriers[0].Transition.StateAfter = D3D12_RESOURCE_STATE_COPY_DEST;
-    barriers[0].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    ID3D12GraphicsCommandList_ResourceBarrier(commandList, 1, barriers);
-
-    destinationLocation.pResource = ringTexture;
-    destinationLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-    destinationLocation.SubresourceIndex = 0;
-    sourceLocation.pResource = uploadBuffer;
-    sourceLocation.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-    footprint.Footprint.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
-    footprint.Footprint.Width = size;
-    footprint.Footprint.Height = size;
-    footprint.Footprint.Depth = 1;
-    footprint.Footprint.RowPitch = size * 4u;
-    footprint.Offset = 0;
-    sourceLocation.PlacedFootprint = footprint;
-    ID3D12GraphicsCommandList_CopyTextureRegion(
-        commandList,
-        &destinationLocation,
-        0,
-        0,
-        0,
-        &sourceLocation,
-        NULL);
-
-    barriers[1].Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
-    barriers[1].Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
-    barriers[1].Transition.pResource = ringTexture;
-    barriers[1].Transition.StateBefore = D3D12_RESOURCE_STATE_COPY_DEST;
-    barriers[1].Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
-    barriers[1].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-    ID3D12GraphicsCommandList_ResourceBarrier(commandList, 1, barriers);
-
-    result = ID3D12GraphicsCommandList_Close(commandList);
-    if (FAILED(result))
-        goto cleanup;
-
-    commandLists[0] = (ID3D12CommandList*)commandList;
-    ID3D12CommandQueue_ExecuteCommandLists(commandQueue, 1, commandLists);
-
-    result = ID3D12Device_CreateFence(
-        device,
-        0,
-        D3D12_FENCE_FLAG_NONE,
-        &SpvrIidFence,
-        (void**)&fence);
-    if (FAILED(result))
-        goto cleanup;
-    result = ID3D12CommandQueue_Signal(commandQueue, fence, 1);
-    if (FAILED(result))
-        goto cleanup;
-    completionEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
-    if (completionEvent == NULL)
+    result = UploadSurface(device, commandQueue, ringTexture, pixels, size, size,
+        DXGI_FORMAT_R8G8B8A8_UNORM, D3D12_RESOURCE_STATE_COMMON);
+    if (SUCCEEDED(result))
     {
-        result = HRESULT_FROM_WIN32(GetLastError());
-        goto cleanup;
+        *outResource = ringTexture;
+        ringTexture = NULL;
     }
-    result = ID3D12Fence_SetEventOnCompletion(fence, 1, completionEvent);
-    if (FAILED(result))
-        goto cleanup;
-    if (WaitForSingleObject(completionEvent, 5000) != WAIT_OBJECT_0)
-    {
-        result = HRESULT_FROM_WIN32(WAIT_TIMEOUT);
-        goto cleanup;
-    }
-
-    *outResource = ringTexture;
-    ringTexture = NULL;
-    result = S_OK;
 
 cleanup:
-    if (completionEvent != NULL)
-        CloseHandle(completionEvent);
-    if (pixels != NULL)
-        HeapFree(GetProcessHeap(), 0, pixels);
-    if (uploadBuffer != NULL)
-        ID3D12Resource_Release(uploadBuffer);
-    if (commandList != NULL)
-        ID3D12GraphicsCommandList_Release(commandList);
-    if (allocator != NULL)
-        ID3D12CommandAllocator_Release(allocator);
-    if (fence != NULL)
-        ID3D12Fence_Release(fence);
+    HeapFree(GetProcessHeap(), 0, pixels);
     if (ringTexture != NULL)
         ID3D12Resource_Release(ringTexture);
     return (int)result;

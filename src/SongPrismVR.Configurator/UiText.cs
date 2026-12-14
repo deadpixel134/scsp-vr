@@ -24,13 +24,15 @@ internal static class UiText
         CurrentLanguage = (UiLanguage)VrUiPreferences.Load();
     }
 
-    public static string Get(string key)
+    public static string Get(string key) => Get(CurrentLanguage, key);
+
+    internal static string Get(UiLanguage language, string key)
     {
-        if (Resources[CurrentLanguage].TryGetValue(key, out string? value))
+        if (Resources[language].TryGetValue(key, out string? value))
         {
             return value;
         }
-        throw new InvalidOperationException($"Missing UI text: {CurrentLanguage}/{key}");
+        throw new InvalidOperationException($"Missing UI text: {language}/{key}");
     }
 
     public static string Format(string key, params object[] arguments) =>

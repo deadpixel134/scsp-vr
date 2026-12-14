@@ -8,7 +8,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NuGetAudit>false</NuGetAudit>
     <AssemblyName>SongPrismVR.RuntimeBootstrap</AssemblyName>
-    <Version>0.1.11</Version>
+    <Version>0.1.12</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\SongPrismVR.Core\SongPrismVR.Core.csproj" />
@@ -18,5 +18,9 @@
     <Compile Remove="D3D11Interop.cs" />
     <Compile Remove="D3D11VerticalBlitter.cs" />
     <Compile Remove="OpenXrProbe.cs" />
+    <Compile Include="..\SongPrismVR.Management\VrUiPreferences.cs" Link="Shared\VrUiPreferences.cs" />
+    <Compile Include="..\SongPrismVR.Configurator\UiText.cs" Link="Shared\UiText.cs" />
+    <Compile Include="..\SongPrismVR.Configurator\SettingsStore.cs" Link="Shared\SettingsStore.cs" />
+    <InternalsVisibleTo Include="SongPrismVR.Runtime.Tests" />
   </ItemGroup>
 </Project>

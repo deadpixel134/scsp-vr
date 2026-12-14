@@ -85,7 +85,7 @@ internal static class SettingsStore
         }
     }
 
-    private static void SaveAtomic(string path, VrSettings settings, bool createBackup)
+    internal static void SaveAtomic(string path, VrSettings settings, bool createBackup)
     {
         VrSettingsValidationResult validation = VrSettingsValidator.Validate(settings);
         if (validation.UsedFallback)
