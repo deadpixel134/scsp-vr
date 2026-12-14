@@ -53,7 +53,12 @@ Supported **3D scenes appear in stereo VR**, including 3D Live, Photo Studio, an
 
 To operate the game UI in 3D, **press left Grip to show the hand panel**, bring your left hand into view, then point and click with the right controller. The hand panel starts off. The front panel used outside stereo rendering appears automatically and is separate from this hand-panel toggle.
 
-![SCSP VR default controls on Meta Quest 3 Touch Plus controllers](docs/images/vr-controls-en.png)
+<table>
+<tr><th width="240">Left stick · Move</th><th width="240">Right stick · Turn and tilt</th></tr>
+<tr><td colspan="2" align="center"><img width="440" src="docs/images/meta/quest-3-touch-plus.png" alt="Meta Quest 3 Touch Plus controllers"></td></tr>
+</table>
+
+Updates keep your saved movement hand. [Diagram for right-stick movement (previous default)](docs/images/vr-controls-en.png)
 
 Controller artwork: [Meta](docs/images/README.md).
 
@@ -64,12 +69,12 @@ The table shows fresh-install defaults with Touch-style controllers. Existing se
 | Aim at the panel | Point with the right controller |
 | Click / hold and drag | A button or right trigger |
 | Back | B button (`Esc`), while pointing at a panel |
-| Move in 3D | Right thumbstick |
-| Turn the view | Left thumbstick — 30° snap by default |
+| Move in 3D | Left thumbstick |
+| Turn the view | Right thumbstick — 30° snap by default |
 | Show / hide the hand panel in 3D | Left Grip |
 | World drag / fine positioning | Hold right Grip and move the right hand |
 
-Use the left stick horizontally to turn left/right and vertically to tilt the view up/down; return it to center between snap turns. Right-stick movement follows your current viewing direction. Looking up or down while moving forward lets you move vertically. World drag is enabled in new defaults. If an existing installation has it disabled, select **Enable world dragging** in the configurator's **Input** tab. Hold right Grip and move your hand to move the viewpoint in the opposite direction; release Grip to keep that position. Stick movement and world drag can be used together.
+Move the right stick horizontally to turn or vertically to tilt the view. Return it to center between snap turns. Left-stick movement follows your current viewing direction. Looking up or down while moving forward lets you move vertically. World drag is enabled in new defaults. If an existing installation has it disabled, select **Enable world dragging** in the configurator's **Input** tab. Hold right Grip and move your hand to move the viewpoint in the opposite direction. Release Grip to keep that position. Stick movement and world drag can be used together.
 
 Live uses head position and rotation (6DoF) by default, without synchronizing your position to the game's camera. If pulling the trigger disturbs your aim, use **A** to click. The mouse remains usable. Thumbstick scrolling is off by default and can be enabled in settings. See [controls and input conflicts](docs/en/USAGE.md).
 
@@ -98,7 +103,7 @@ Choose **Korean, English, or Japanese** in the app.
 | Controls | Click/back buttons, trigger click, optional stick scroll, movement hand and speed, world drag, independent view turning |
 | Visual effects | VFX preset and individual effects — all off by default |
 
-Selecting the left hand for movement assigns turning to the right stick. Default movement speed is 1.95 m/s; snap angles of 15° / 30° / 45° / 60° and smooth turning are available. Settings are stored in `game directory\vrmod\config\settings.json`. See the [usage guide](docs/en/USAGE.md) for details.
+To move with the right stick and turn with the left, set the movement hand to **Right**. Default movement speed is 1.95 m/s. Snap angles of 15° / 30° / 45° / 60° and smooth turning are available. Settings are stored in `game directory\vrmod\config\settings.json`. See the [usage guide](docs/en/USAGE.md) for details.
 
 ### Localify frame cap in 3D live shows
 

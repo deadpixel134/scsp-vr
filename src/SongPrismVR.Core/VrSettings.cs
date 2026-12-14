@@ -83,11 +83,13 @@ public sealed class VrRenderSettings
 
 public sealed class VrTrackingSettings
 {
+    public const VrHand DefaultLocomotionHand = VrHand.Left;
+
     public bool LiveSixDofEnabled { get; set; } = true;
 
     public bool LocomotionEnabled { get; set; } = true;
 
-    public VrHand LocomotionHand { get; set; } = VrHand.Right;
+    public VrHand LocomotionHand { get; set; } = DefaultLocomotionHand;
 
     public float LocomotionSpeed { get; set; } = 1.95f;
 

@@ -12,7 +12,12 @@ OurStream's initial waiting screen can be black in stereo. Skip it using PC cont
 
 ## Default controls
 
-![SCSP VR default controls on Meta Quest 3 Touch Plus controllers](../images/vr-controls-en.png)
+<table>
+<tr><th width="240">Left stick · Move</th><th width="240">Right stick · Turn and tilt</th></tr>
+<tr><td colspan="2" align="center"><img width="440" src="../images/meta/quest-3-touch-plus.png" alt="Meta Quest 3 Touch Plus controllers"></td></tr>
+</table>
+
+Updates keep your saved movement hand. [Diagram for right-stick movement (previous default)](../images/vr-controls-en.png)
 
 Controller artwork: [Meta](../images/README.md).
 
@@ -24,8 +29,8 @@ These are the packaged defaults for a fresh installation with Touch-style contro
 | Click / drag | A or right trigger; hold while moving to drag |
 | Back | B, while pointing at a panel; sends `Esc` |
 | Show / hide the stereo hand panel | Left Grip; release before toggling again |
-| Move | Right stick; head-relative direction |
-| Turn | Left stick; 30° snap |
+| Move | Left stick, head-relative direction |
+| Turn | Right stick, 30° snap |
 | World drag | Hold right Grip and move the right hand |
 
 Bring the game window to the foreground for clicks and back input. The pointer must intersect a presented panel. If the trigger shakes your aim, try **A**. A mouse can also operate the game. With the pointer hand changed to the left, the default primary/secondary face-button choices correspond to **X/Y** rather than A/B. Buttons can be reassigned in settings.

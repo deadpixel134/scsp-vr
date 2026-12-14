@@ -85,6 +85,7 @@ Assert-True ($doorstopConfig -match '(?m)^coreclr_path\s*=\s*dotnet\\coreclr\.dl
 Assert-True ($doorstopConfig -match '(?m)^corlib_dir\s*=\s*dotnet\s*$') 'Doorstop corlib path is invalid.'
 Assert-Equal '6.0.7' (Get-Content -LiteralPath (Join-Path $payload 'dotnet\.version') | Select-Object -Last 1).Trim() 'Unexpected packaged .NET runtime version.'
 $defaultSettings = Get-Content -Raw -LiteralPath (Join-Path $payload 'vrmod\config\settings.json') | ConvertFrom-Json
+Assert-Equal 'left' $defaultSettings.tracking.locomotionHand 'New installs must use the left stick for movement.'
 Assert-Equal 0.65 ([double]$defaultSettings.render.eyeRenderScale) 'Unsafe packaged eye render scale.'
 Assert-Equal 0.275 ([double]$defaultSettings.render.worldEyeOffsetScale) 'Unsafe packaged eye/head scale.'
 Assert-Equal 'all-off' ([string]$defaultSettings.render.visualEffectMode) 'Unsupported packaged VFX mode.'
@@ -117,15 +118,16 @@ try {
     [System.IO.Directory]::CreateDirectory((Join-Path $localifyGame 'BepInEx\core')) | Out-Null
     [System.IO.File]::WriteAllText((Join-Path $localifyGame 'BepInEx\core\dobby.dll'), 'existing-dobby-sentinel')
     [System.IO.Directory]::CreateDirectory((Join-Path $localifyGame 'vrmod\config')) | Out-Null
-    [System.IO.File]::WriteAllText((Join-Path $localifyGame 'vrmod\config\settings.json'), 'existing-settings-sentinel')
+    $existingSettings = '{"schemaVersion":1,"tracking":{"locomotionHand":"right","viewSnapAngleDegrees":45}}'
+    [System.IO.File]::WriteAllText((Join-Path $localifyGame 'vrmod\config\settings.json'), $existingSettings)
     & $installScript -GameRoot $localifyGame -PackageRoot $package
     Assert-Equal 'localify-proxy' (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'version.dll')) 'Localify proxy was changed.'
     Assert-Equal 'existing-dobby-sentinel' (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'BepInEx\core\dobby.dll')) 'Existing Dobby was changed.'
-    Assert-Equal 'existing-settings-sentinel' (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'vrmod\config\settings.json')) 'Existing settings were changed.'
+    Assert-Equal $existingSettings (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'vrmod\config\settings.json')) 'Existing settings were changed.'
     & $uninstallScript -GameRoot $localifyGame
     Assert-Equal 'localify-proxy' (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'version.dll')) 'Localify proxy was removed.'
     Assert-Equal 'existing-dobby-sentinel' (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'BepInEx\core\dobby.dll')) 'Existing Dobby was removed.'
-    Assert-Equal 'existing-settings-sentinel' (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'vrmod\config\settings.json')) 'Existing settings were removed.'
+    Assert-Equal $existingSettings (Get-Content -Raw -LiteralPath (Join-Path $localifyGame 'vrmod\config\settings.json')) 'Existing settings were removed.'
 
     $modifiedGame = New-FakeGameRoot $runRoot 'modified-game'
     & $installScript -GameRoot $modifiedGame -PackageRoot $package

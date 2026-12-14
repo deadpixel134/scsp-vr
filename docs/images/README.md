@@ -17,4 +17,4 @@ Copyright © Facebook Technologies, LLC and its affiliates. All rights reserved.
 | `vr-controls-ko.png` | Korean |
 | `vr-controls-ja.png` | Japanese |
 
-All versions show the same defaults: left stick turns/tilts, left Grip toggles the 3D hand panel, right stick moves, A/right trigger clicks and drags, B sends Back while pointing at a panel, and holding right Grip while moving the right hand performs world drag. The images intentionally omit default-state badges and footer sentences. Keep the README control tables alongside the images for accessible text and full details.
+From v0.1.8 the left stick moves and the right stick turns or tilts the view. The README and usage guides pair the original controller artwork with these labels. The three annotated images above show the previous layout for users who kept right-stick movement. Grip, trigger and face-button bindings are unchanged. The images intentionally omit default-state badges and footer sentences. Keep the README control tables alongside the images for accessible text and full details.
