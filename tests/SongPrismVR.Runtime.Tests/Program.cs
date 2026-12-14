@@ -9,6 +9,47 @@ static void Check(bool condition, string name)
     if (!condition) throw new InvalidOperationException(name);
 }
 
+var button = new LiveFollowButton();
+var follow = new LiveCameraFollow();
+var start = new TrackingVector3(1, 2, 3);
+var moved = new TrackingVector3(4, 5, 6);
+follow.ApplyDefault(false);
+follow.Origin = start;
+button.Sample(false);
+button.Sample(true);
+follow.Update(false);
+follow.Update(true);
+follow.Observe(moved);
+Check(!follow.Following && follow.Origin.Equals(start), "ignore non-live click");
+button.Sample(false);
+button.Sample(true);
+button.Sample(false);
+follow.Update(true);
+follow.Observe(moved);
+follow.ApplyDefault(false);
+Check(follow.Following && follow.Origin.Equals(moved), "short click between frames survives settings refresh");
+button.Sample(true);
+follow.Update(true);
+button.Sample(true);
+follow.Update(true);
+follow.Observe(start);
+Check(!follow.Following && follow.Origin.Equals(moved), "freeze last origin, no repeat on hold");
+button.Sample(null);
+button.Sample(true);
+follow.Update(true);
+Check(!follow.Following, "no phantom click after focus loss");
+button.Sample(false);
+button.Sample(true);
+follow.Update(true);
+follow.Observe(start);
+Check(follow.Following && follow.Origin.Equals(start), "resume live position");
+var nextSession = new LiveCameraFollow();
+nextSession.ApplyDefault(true);
+Check(nextSession.Following, "saved follow on startup");
+nextSession.ApplyDefault(false);
+Check(!nextSession.Following, "explicit setting change");
+Console.WriteLine("PASS Live follow click, hold, focus, freeze, resume and saved defaults");
+
 var latch = new PanelGesture(false);
 Check(latch.Update(true, 1, 0, false) == PanelGesture.Action.None && !latch.Enabled, "press edge");
 Check(latch.Update(true, .20f, 799, false) == PanelGesture.Action.HandPanel && latch.Enabled, "short release");

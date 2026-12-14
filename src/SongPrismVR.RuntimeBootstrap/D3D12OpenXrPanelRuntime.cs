@@ -892,6 +892,7 @@ internal static partial class D3D12OpenXrPanelRuntime
             bool runtimeExit = false;
             string stage = "frame-loop";
             int frameResult = XrSuccess;
+            var followButton = new LiveFollowButton();
             while (!runtimeExit)
             {
                 while (true)
@@ -980,6 +981,8 @@ internal static partial class D3D12OpenXrPanelRuntime
                     Append("vr-settings-input-failure", error);
                 }
                 bool blockInput = menu.BlocksGameInput || !controllerFrame.ActionsFocused;
+                followButton.Sample(blockInput || frameState.ShouldRender == 0
+                    ? null : controllerFrame.RightStickDown);
                 if (blockInput)
                 {
                     OpenXrLocomotionStateRegistry.Clear();

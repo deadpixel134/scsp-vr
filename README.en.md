@@ -67,6 +67,7 @@ If you changed hands or buttons, use your saved bindings.
 | Left | Hold Grip for 0.8 s | Open or close VR settings |
 | Right | Tilt stick left / right | Turn in 30° steps |
 | Right | Tilt stick up / down | Tilt the view up or down |
+| Right | Click stick | Toggle camera position follow during Live |
 | Right | Hold Grip and move hand | Drag the world to fine-tune position |
 | Right | Point at the panel | Aim the pointer |
 | Right | Trigger or A | Select · Hold and move to drag |
@@ -89,7 +90,7 @@ To operate the game UI in 3D, **press left Grip to show the hand panel**, bring 
 
 Move the right stick horizontally to turn or vertically to tilt the view. Return it to center between snap turns. Left-stick movement follows your current viewing direction. Looking up or down while moving forward lets you move vertically. World drag is enabled in new defaults. If an existing installation has it disabled, select **Enable world dragging** in the configurator's **Input** tab. Hold right Grip and move your hand to move the viewpoint in the opposite direction. Release Grip to keep that position. Stick movement and world drag can be used together.
 
-Live uses head position and rotation (6DoF) by default, without synchronizing your position to the game's camera. If pulling the trigger disturbs your aim, use **A** to click. The mouse remains usable. See [controls and input conflicts](docs/en/USAGE.md).
+During Live, **click the right stick** to follow the game camera’s position. Click again to stay where you are. The button stays on the right regardless of movement hand. Your startup setting stays unchanged. If pulling the trigger disturbs your aim, use **A** to click. The mouse remains usable. See [controls and input conflicts](docs/en/USAGE.md).
 
 **OurStream:** skip the initial black waiting screen with PC controls or the hand panel. It may start you below the floor or facing the wrong direction; adjust your position and view angle after entering.
 

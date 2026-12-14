@@ -40,7 +40,8 @@ internal readonly record struct OpenXrControllerFrame(
     float ViewTurnThumbstickX,
     float ViewTurnThumbstickY,
     bool ActionsFocused,
-    bool SettingsToggleRequested);
+    bool SettingsToggleRequested,
+    bool? RightStickDown = null);
 
 internal sealed partial class OpenXrControllerActions : IDisposable
 {
@@ -73,6 +74,8 @@ internal sealed partial class OpenXrControllerActions : IDisposable
     private readonly IntPtr _primaryClickAction;
     private readonly IntPtr _secondaryClickAction;
     private readonly IntPtr _thumbstickAction;
+    private readonly IntPtr _followAction;
+    private long _nextFollowReadFailure;
     private readonly ulong _leftHandPath;
     private readonly ulong _rightHandPath;
     private readonly LocateSpaceDelegate _locateSpace;
@@ -107,6 +110,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
         IntPtr primaryClickAction,
         IntPtr secondaryClickAction,
         IntPtr thumbstickAction,
+        IntPtr followAction,
         ulong leftHandPath,
         ulong rightHandPath,
         IntPtr leftGripSpace,
@@ -133,6 +137,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
         _primaryClickAction = primaryClickAction;
         _secondaryClickAction = secondaryClickAction;
         _thumbstickAction = thumbstickAction;
+        _followAction = followAction;
         _leftHandPath = leftHandPath;
         _rightHandPath = rightHandPath;
         LeftGripSpace = leftGripSpace;
@@ -219,6 +224,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
         IntPtr primaryClickAction = IntPtr.Zero;
         IntPtr secondaryClickAction = IntPtr.Zero;
         IntPtr thumbstickAction = IntPtr.Zero;
+        IntPtr followAction = IntPtr.Zero;
         IntPtr haptic = IntPtr.Zero;
         ApplyHapticDelegate? apply = null;
         IntPtr leftGripSpace = IntPtr.Zero;
@@ -257,6 +263,8 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             secondaryClickAction = CreateAction(createAction, actionSet, subactionPathsPointer, "secondary_click", "Secondary Click", XrActionTypeBooleanInput);
             thumbstickAction = CreateAction(createAction, actionSet, subactionPathsPointer, "thumbstick", "Thumbstick", XrActionTypeVector2fInput);
 
+            followAction = CreateAction(createAction, actionSet, subactionPathsPointer,
+                "live_follow", "Toggle Live Camera Follow", XrActionTypeBooleanInput);
             var bindings = new List<XrActionSuggestedBinding>
             {
                 Bind(gripPoseAction, ToPath(stringToPath, instance, "/user/hand/left/input/grip/pose")),
@@ -272,7 +280,8 @@ internal sealed partial class OpenXrControllerActions : IDisposable
                 Bind(secondaryClickAction, ToPath(stringToPath, instance, "/user/hand/left/input/y/click")),
                 Bind(secondaryClickAction, ToPath(stringToPath, instance, "/user/hand/right/input/b/click")),
                 Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/left/input/thumbstick")),
-                Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/right/input/thumbstick"))
+                Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/right/input/thumbstick")),
+                Bind(followAction, ToPath(stringToPath, instance, "/user/hand/right/input/thumbstick/click"))
             };
             if (ContactConsent.IsAccepted())
             {
@@ -344,6 +353,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
                 primaryClickAction,
                 secondaryClickAction,
                 thumbstickAction,
+                followAction,
                 leftHandPath,
                 rightHandPath,
                 leftGripSpace,
@@ -372,6 +382,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             primaryClickAction = IntPtr.Zero;
             secondaryClickAction = IntPtr.Zero;
             thumbstickAction = IntPtr.Zero;
+            followAction = IntPtr.Zero;
             leftGripSpace = IntPtr.Zero;
             rightGripSpace = IntPtr.Zero;
             leftAimSpace = IntPtr.Zero;
@@ -389,6 +400,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             DestroySpace(rightGripSpace, destroySpace);
             DestroySpace(leftGripSpace, destroySpace);
             DestroyAction(haptic, destroyAction);
+            DestroyAction(followAction, destroyAction);
             DestroyAction(thumbstickAction, destroyAction);
             DestroyAction(secondaryClickAction, destroyAction);
             DestroyAction(primaryClickAction, destroyAction);
@@ -542,6 +554,9 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             $"{HandName(_panelSettings.PointerHand)} secondary",
             ref _nextSecondaryReadFailureLogTimestamp,
             out XrActionStateBoolean pointerSecondary);
+        bool? rightStickDown = TryGetBoolean(_followAction, _rightHandPath,
+            "right stick click", ref _nextFollowReadFailure, out var click) && click.IsActive != 0
+            ? click.CurrentState != 0 : null;
         VrHand locomotionHand = _trackingSettings.LocomotionHand;
         VrHand viewTurnHand = OppositeHand(locomotionHand);
         TryGetVector2f(
@@ -627,7 +642,8 @@ internal sealed partial class OpenXrControllerActions : IDisposable
             viewTurnActive ? viewTurnThumbstick.CurrentState.X : 0f,
             viewTurnActive ? viewTurnThumbstick.CurrentState.Y : 0f,
             true,
-            gesture == PanelGesture.Action.Settings);
+            gesture == PanelGesture.Action.Settings,
+            rightStickDown);
     }
 
     private ulong PathForHand(VrHand hand) =>
@@ -659,6 +675,7 @@ internal sealed partial class OpenXrControllerActions : IDisposable
         DestroySpace(LeftGripSpace, _destroySpace);
         ContactInput.Clear();
         DestroyAction(_haptic, _destroyAction);
+        DestroyAction(_followAction, _destroyAction);
         DestroyAction(_thumbstickAction, _destroyAction);
         DestroyAction(_secondaryClickAction, _destroyAction);
         DestroyAction(_primaryClickAction, _destroyAction);

@@ -29,6 +29,7 @@ These are the packaged defaults for a fresh installation with Touch-style contro
 | Open / close VR settings | Hold left Grip for about 0.8 seconds |
 | Move | Left stick, head-relative direction |
 | Turn | Right stick, 30° snap |
+| Toggle Live camera position follow | Click the right stick |
 | World drag | Hold right Grip and move the right hand |
 
 Bring the game window to the foreground for clicks and back input. The pointer must intersect a presented panel. If the trigger shakes your aim, try **A**. A mouse can also operate the game. With the pointer hand changed to the left, the default primary/secondary face-button choices correspond to **X/Y** rather than A/B. Buttons can be reassigned in settings.
@@ -58,7 +59,7 @@ The activator and tracked hand can be set independently, including left/right Gr
 
 **Input conflicts:** a Grip assigned to panel toggling cannot start world drag. The pointer trigger is reserved for clicking while pointing at a presented panel. After an input is consumed or tracking is lost, release and press again to resume. Using right Grip with the default left-Grip panel toggle avoids that Grip conflict.
 
-Live normally reflects head position and rotation (6DoF) and does not synchronize your position to the game's camera. To follow the camera position, use **Synchronize to game camera position** in **VR / Rendering**, then save and restart. This changes the Live position policy; it is not a stick-click action.
+During Live, **click the right stick** to follow the game camera’s position. Click again to stay where you are. The button stays on the right even if you change the movement hand. Head tracking, movement and turning remain active. Camera rotation is ignored. Clicks leave the startup setting under **VR / Rendering → Synchronize to game camera position** unchanged (off by default).
 
 ## Contact motion
 

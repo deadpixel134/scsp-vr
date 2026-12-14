@@ -44,7 +44,7 @@ internal sealed partial class MainThreadSampler
     private float _stereoWorldEyeOffsetScale;
     private VrSpatialScaleProfile _liveSpatialProfile = null!;
     private VrSpatialScaleProfile _nonLiveSpatialProfile = null!;
-    private bool _liveSixDofEnabled;
+    private readonly LiveCameraFollow _liveFollow = new();
     private bool _locomotionEnabled;
     private bool _viewTurnEnabled;
     private bool _worldDragEnabled;
@@ -325,7 +325,6 @@ internal sealed partial class MainThreadSampler
     private bool _locomotionWasMoving;
     private bool _viewTurnWasMoving;
     private bool _liveSixDofAnchorCaptured;
-    private TrackingVector3 _liveSixDofAnchorPosition;
     private TrackingQuaternion _liveSixDofAnchorRotation;
     private UnityStereoPose _lastPhysicalOrientationPose;
     private bool _hasPhysicalOrientationPose;
@@ -364,7 +363,7 @@ internal sealed partial class MainThreadSampler
         _nonLiveSpatialProfile = settings.Spatial.NonLive;
         _stereoSpatialMultipliers = SpatialScaleResolver.Resolve(
             _stereoSpatialProfileKind == StereoSpatialProfileKind.NonLive ? _nonLiveSpatialProfile : _liveSpatialProfile);
-        _liveSixDofEnabled = settings.Tracking.LiveSixDofEnabled;
+        _liveFollow.ApplyDefault(!settings.Tracking.LiveSixDofEnabled);
         _locomotionEnabled = settings.Tracking.LocomotionEnabled;
         _viewTurnEnabled = settings.Tracking.ViewTurnEnabled.GetValueOrDefault(
             settings.Tracking.LocomotionEnabled);
@@ -855,9 +854,10 @@ internal sealed partial class MainThreadSampler
         bool stereoPumpEligible = liveStereoEligible || nonLiveStereoEligible;
         bool storyCameraSyncEligible = nonLiveStereoEligible &&
             _directNonLiveWorldRequiresStoryCameraSync;
+        _liveFollow.Update(liveStereoEligible);
         bool sixDofEligible =
             (nonLiveStereoEligible && !storyCameraSyncEligible) ||
-            (liveStereoEligible && _liveSixDofEnabled);
+            liveStereoEligible;
         bool stereoSourceChanged = stereoPumpEligible &&
             _stereoPumpEligible &&
             (_stereoPumpSourceCamera != _lastLiveCamera ||
@@ -3793,7 +3793,7 @@ internal sealed partial class MainThreadSampler
                     ProcessId = Environment.ProcessId,
                     Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
                     Reason = FormattableString.Invariant(
-                        $"Live camera origin for this generation. Position ({_liveSixDofAnchorPosition.X:F3}, {_liveSixDofAnchorPosition.Y:F3}, {_liveSixDofAnchorPosition.Z:F3}), rotation ({_liveSixDofAnchorRotation.X:F4}, {_liveSixDofAnchorRotation.Y:F4}, {_liveSixDofAnchorRotation.Z:F4}, {_liveSixDofAnchorRotation.W:F4}).")
+                        $"Live camera origin for this generation. Position ({_liveFollow.Origin.X:F3}, {_liveFollow.Origin.Y:F3}, {_liveFollow.Origin.Z:F3}), rotation ({_liveSixDofAnchorRotation.X:F4}, {_liveSixDofAnchorRotation.Y:F4}, {_liveSixDofAnchorRotation.Z:F4}, {_liveSixDofAnchorRotation.W:F4}).")
                 });
             }
             TrackingVector3 navigationBasePosition = default;
@@ -3803,7 +3803,13 @@ internal sealed partial class MainThreadSampler
             {
                 if (independentLiveAnchor)
                 {
-                    navigationBasePosition = _liveSixDofAnchorPosition;
+                    if (_stereoSpatialProfileKind == StereoSpatialProfileKind.Live &&
+                        _liveFollow.Following &&
+                        TryReadWorldPose(transformClass, sourceTransform, out var sourcePosition, out _))
+                    {
+                        _liveFollow.Observe(sourcePosition);
+                    }
+                    navigationBasePosition = _liveFollow.Origin;
                     navigationBaseRotation = _liveSixDofAnchorRotation;
                 }
                 else if (!TryReadWorldPose(
@@ -4894,7 +4900,7 @@ internal sealed partial class MainThreadSampler
         _locomotionWasMoving = false;
         _viewTurnWasMoving = false;
         _liveSixDofAnchorCaptured = false;
-        _liveSixDofAnchorPosition = default;
+        _liveFollow.Origin = default;
         _liveSixDofAnchorRotation = default;
     }
 
@@ -4927,7 +4933,7 @@ internal sealed partial class MainThreadSampler
             Marshal.PtrToStructure<UiReplayVector3>(positionValue);
         UiReplayQuaternion rotation =
             Marshal.PtrToStructure<UiReplayQuaternion>(rotationValue);
-        _liveSixDofAnchorPosition = new TrackingVector3(
+        _liveFollow.Origin = new TrackingVector3(
             position.X,
             position.Y,
             position.Z);
