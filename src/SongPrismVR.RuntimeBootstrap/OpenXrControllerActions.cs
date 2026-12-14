@@ -40,7 +40,7 @@ internal readonly record struct OpenXrControllerFrame(
     float ViewTurnThumbstickX,
     float ViewTurnThumbstickY);
 
-internal sealed class OpenXrControllerActions : IDisposable
+internal sealed partial class OpenXrControllerActions : IDisposable
 {
     private const int XrSuccess = 0;
     private const int XrSessionNotFocused = 8;
@@ -221,6 +221,8 @@ internal sealed class OpenXrControllerActions : IDisposable
         IntPtr primaryClickAction = IntPtr.Zero;
         IntPtr secondaryClickAction = IntPtr.Zero;
         IntPtr thumbstickAction = IntPtr.Zero;
+        IntPtr haptic = IntPtr.Zero;
+        ApplyHapticDelegate? apply = null;
         IntPtr leftGripSpace = IntPtr.Zero;
         IntPtr rightGripSpace = IntPtr.Zero;
         IntPtr leftAimSpace = IntPtr.Zero;
@@ -257,7 +259,7 @@ internal sealed class OpenXrControllerActions : IDisposable
             secondaryClickAction = CreateAction(createAction, actionSet, subactionPathsPointer, "secondary_click", "Secondary Click", XrActionTypeBooleanInput);
             thumbstickAction = CreateAction(createAction, actionSet, subactionPathsPointer, "thumbstick", "Thumbstick", XrActionTypeVector2fInput);
 
-            XrActionSuggestedBinding[] bindings =
+            var bindings = new List<XrActionSuggestedBinding>
             {
                 Bind(gripPoseAction, ToPath(stringToPath, instance, "/user/hand/left/input/grip/pose")),
                 Bind(gripPoseAction, ToPath(stringToPath, instance, "/user/hand/right/input/grip/pose")),
@@ -274,9 +276,27 @@ internal sealed class OpenXrControllerActions : IDisposable
                 Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/left/input/thumbstick")),
                 Bind(thumbstickAction, ToPath(stringToPath, instance, "/user/hand/right/input/thumbstick"))
             };
+            if (settings.Contact.Enabled && settings.Contact.HapticsEnabled)
+            {
+                try
+                {
+                    apply = LoadExport<ApplyHapticDelegate>(loader, "xrApplyHapticFeedback");
+                    haptic = CreateAction(createAction, actionSet, subactionPathsPointer,
+                        "contact_pulse", "Contact Pulse", 100);
+                    ulong left = ToPath(stringToPath, instance, "/user/hand/left/output/haptic");
+                    ulong right = ToPath(stringToPath, instance, "/user/hand/right/output/haptic");
+                    bindings.Add(Bind(haptic, left));
+                    bindings.Add(Bind(haptic, right));
+                }
+                catch (Exception error)
+                {
+                    apply = null;
+                    Log("contact-haptics-unavailable", error.Message);
+                }
+            }
             int bindingSize = Marshal.SizeOf<XrActionSuggestedBinding>();
-            bindingsPointer = Marshal.AllocHGlobal(bindingSize * bindings.Length);
-            for (int index = 0; index < bindings.Length; index++)
+            bindingsPointer = Marshal.AllocHGlobal(bindingSize * bindings.Count);
+            for (int index = 0; index < bindings.Count; index++)
             {
                 Marshal.StructureToPtr(
                     bindings[index],
@@ -287,10 +307,19 @@ internal sealed class OpenXrControllerActions : IDisposable
             {
                 Type = XrTypeInteractionProfileSuggestedBinding,
                 InteractionProfile = interactionProfile,
-                CountSuggestedBindings = checked((uint)bindings.Length),
+                CountSuggestedBindings = checked((uint)bindings.Count),
                 SuggestedBindings = bindingsPointer
             };
-            Check(suggestBindings(instance, ref suggested), "suggest Quest Touch controller bindings");
+            int resultCode = suggestBindings(instance, ref suggested);
+            if (resultCode != XrSuccess && apply != null)
+            {
+                // A runtime that rejects vibration must not disable movement or UI.
+                Log("contact-haptics-unavailable", $"suggestBindings={resultCode}");
+                suggested.CountSuggestedBindings -= 2;
+                apply = null;
+                resultCode = suggestBindings(instance, ref suggested);
+            }
+            Check(resultCode, "suggest Quest Touch controller bindings");
 
             actionSetsPointer = Marshal.AllocHGlobal(IntPtr.Size);
             Marshal.WriteIntPtr(actionSetsPointer, actionSet);
@@ -332,7 +361,11 @@ internal sealed class OpenXrControllerActions : IDisposable
                 destroySpace,
                 destroyAction,
                 destroyActionSet,
-                settings);
+                settings)
+            {
+                _contactSettings = settings.Contact, _applyHaptic = apply, _haptic = haptic
+            };
+            haptic = IntPtr.Zero;
             actionSet = IntPtr.Zero;
             gripPoseAction = IntPtr.Zero;
             aimPoseAction = IntPtr.Zero;
@@ -357,6 +390,7 @@ internal sealed class OpenXrControllerActions : IDisposable
             DestroySpace(leftAimSpace, destroySpace);
             DestroySpace(rightGripSpace, destroySpace);
             DestroySpace(leftGripSpace, destroySpace);
+            DestroyAction(haptic, destroyAction);
             DestroyAction(thumbstickAction, destroyAction);
             DestroyAction(secondaryClickAction, destroyAction);
             DestroyAction(primaryClickAction, destroyAction);
@@ -392,6 +426,7 @@ internal sealed class OpenXrControllerActions : IDisposable
         IntPtr panelBaseSpace,
         IntPtr worldBaseSpace)
     {
+        _contactFrame = default;
         XrActionsSyncInfo syncInfo = new()
         {
             Type = XrTypeActionsSyncInfo,
@@ -530,6 +565,24 @@ internal sealed class OpenXrControllerActions : IDisposable
             worldBaseSpace,
             predictedDisplayTime,
             out OpenXrControllerPose rightGripPose);
+        if (_contactSettings.Enabled && !PanelEnabled)
+        {
+            // Use the same predicted VIEW space as the controller panel. World
+            // dragging still uses LOCAL poses and is independent of this path.
+            _contactFrame = new ContactFrame(
+                GripInView(_leftHandPath, LeftGripSpace),
+                GripInView(_rightHandPath, RightGripSpace));
+
+            System.Numerics.Vector3? GripInView(ulong hand, IntPtr space)
+            {
+                if (hand == panelHandPath) return panelPoseTracked ? Position(panelPose) : null;
+                return TryLocatePose(_gripPoseAction, hand, space, panelBaseSpace, predictedDisplayTime,
+                    out OpenXrControllerPose pose) ? Position(pose) : null;
+            }
+            static System.Numerics.Vector3? Position(OpenXrControllerPose p) =>
+                float.IsFinite(p.PositionX) && float.IsFinite(p.PositionY) && float.IsFinite(p.PositionZ)
+                    ? new(p.PositionX, p.PositionY, -p.PositionZ) : null;
+        }
         bool rawPrimary = pointerPrimary.IsActive != 0 && pointerPrimary.CurrentState != 0;
         bool rawSecondary = pointerSecondary.IsActive != 0 && pointerSecondary.CurrentState != 0;
         bool pointerClick = _inputSettings.PrimaryClickButton == FaceButtonBinding.Primary
@@ -592,6 +645,8 @@ internal sealed class OpenXrControllerActions : IDisposable
         DestroySpace(LeftAimSpace, _destroySpace);
         DestroySpace(RightGripSpace, _destroySpace);
         DestroySpace(LeftGripSpace, _destroySpace);
+        ContactInput.Clear();
+        DestroyAction(_haptic, _destroyAction);
         DestroyAction(_thumbstickAction, _destroyAction);
         DestroyAction(_secondaryClickAction, _destroyAction);
         DestroyAction(_primaryClickAction, _destroyAction);

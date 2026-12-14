@@ -55,6 +55,8 @@ public sealed class VrSettings
 
     public VrPanelSettings Panel { get; set; } = new();
 
+    public ContactSettings Contact { get; set; } = new();
+
     public VrInputSettings Input { get; set; } = new();
 
     public static VrSettings CreateApprovedDefaults()
@@ -261,8 +263,12 @@ public static class VrSettingsValidator
         VrInputSettings input = source.Input ?? defaults.Input;
         VrWorldDragSettings worldDrag = tracking.WorldDrag ?? defaults.Tracking.WorldDrag;
 
+        bool contactValid = source.Contact?.IsValid() == true;
+        if (!contactValid) issues.Add("contact");
+
         VrSettings validated = new()
         {
+            Contact = contactValid ? source.Contact! : new ContactSettings(),
             SchemaVersion = VrSettings.CurrentSchemaVersion,
             Runtime = new VrRuntimeSettings { Enabled = runtime.Enabled },
             Render = new VrRenderSettings

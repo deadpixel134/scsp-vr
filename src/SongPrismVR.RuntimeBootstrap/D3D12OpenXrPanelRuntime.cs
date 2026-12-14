@@ -1337,6 +1337,8 @@ internal static class D3D12OpenXrPanelRuntime
 
                 bool pointerHitPresentedPanel =
                     presentedPanelLayerPointer != IntPtr.Zero && pointerHit;
+                controllerActions?.UpdateContact(stereoLayerReady && frameShouldRender &&
+                    locatedViews is { Tracked: true });
                 worldDragInput?.Update(
                     controllerFrame,
                     pointerHitPresentedPanel,
@@ -2926,7 +2928,7 @@ internal static class D3D12OpenXrPanelRuntime
                         CreateStereoEyeState(worldRight));
                 }
             }
-            return new LocatedStereoViews(left, right);
+            return new LocatedStereoViews(left, right, (viewState.ViewStateFlags & 0xfUL) == 0xfUL);
         }
         finally
         {
@@ -3128,7 +3130,7 @@ internal static class D3D12OpenXrPanelRuntime
         public string Stage { get; init; } = string.Empty;
     }
 
-    private readonly record struct LocatedStereoViews(XrView Left, XrView Right);
+    private readonly record struct LocatedStereoViews(XrView Left, XrView Right, bool Tracked);
 
     private sealed class PendingEyeCopy
     {

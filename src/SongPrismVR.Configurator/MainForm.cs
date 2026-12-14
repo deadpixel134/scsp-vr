@@ -119,6 +119,7 @@ internal sealed partial class MainForm : Form
         tabs.TabPages.Add(_spatialTab);
         tabs.TabPages.Add(_panelTab);
         tabs.TabPages.Add(_inputTab);
+        AddContactTab(tabs);
         BuildLogsTab();
         tabs.TabPages.Add(_logsTab);
         root.Controls.Add(tabs, 0, 1);
@@ -556,6 +557,7 @@ internal sealed partial class MainForm : Form
 
     private VrSettings Read() => new()
     {
+        Contact = ReadContact(),
         Runtime = new VrRuntimeSettings { Enabled = _runtimeEnabled.Checked },
         Render = new VrRenderSettings
         {
@@ -623,6 +625,7 @@ internal sealed partial class MainForm : Form
 
     private void Apply(VrSettings settings)
     {
+        ApplyContact(ContactSettings.Gated(settings.Contact, ContactConsent.IsAccepted()));
         _runtimeEnabled.Checked = settings.Runtime.Enabled;
         Set(_eyeScale, settings.Render.EyeRenderScale);
         Set(_worldEyeScale, settings.Render.WorldEyeOffsetScale);
