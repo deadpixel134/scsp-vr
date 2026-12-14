@@ -1,5 +1,9 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.15 — 2026-12-14
+
+- Click the right stick during Live to follow the game camera’s position. Click again to stay at the current position. Both modes retain head tracking and manual navigation.
+
 ## 0.1.13 — 2026-12-14
 
 - The default left Grip still opens VR settings after 0.8 seconds. The README explains how to avoid conflicts between the panel toggle, trigger clicks and world drag when remapping controls.

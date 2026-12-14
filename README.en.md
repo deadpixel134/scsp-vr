@@ -73,6 +73,7 @@ The table shows fresh-install defaults with Touch-style controllers. Existing se
 | Back | B button (`Esc`), while pointing at a panel |
 | Move in 3D | Left thumbstick |
 | Turn the view | Right thumbstick — 30° snap by default |
+| Toggle Live camera position follow | Click the right stick |
 | Show / hide the hand panel in 3D | Tap and release left Grip |
 | Open / close VR settings | Hold left Grip for about 0.8 seconds |
 | World drag / fine positioning | Hold right Grip and move the right hand |
