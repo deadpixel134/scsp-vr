@@ -1,5 +1,9 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.13 — 2026-12-14
+
+- The default left Grip still opens VR settings after 0.8 seconds. The README explains how to avoid conflicts between the panel toggle, trigger clicks and world drag when remapping controls.
+
 ## 0.1.12 — 2026-12-14
 
 - Hold the configured panel button for 800 ms to edit VR settings in the headset. A short press toggles the hand panel on release.

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = '0.1.12',
+    [string]$Version = '0.1.13',
     [string]$OutputRoot,
     [string]$GameRoot,
     [switch]$SkipBuild

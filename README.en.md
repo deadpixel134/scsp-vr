@@ -89,6 +89,8 @@ Point with the opposite hand and use the click button or the trigger if enabled.
 
 **Cancel / Close**, Back or another long press discards unapplied edits. The menu consumes controller input while open. Release the controls to resume game input.
 
+**When remapping buttons**, use separate controls for the hand panel and world drag. A Grip assigned to the panel cannot start a world drag. Trigger clicks take priority while pointing at the panel. If a drag does not start, aim away from the panel, release the button and press again.
+
 Use the top-right language button to switch between Korean, English and Japanese. The choice is shared immediately with the SCSP installer and configurator. Contact settings appear only after initial consent in the desktop configurator.
 
 **OurStream:** skip the initial black waiting screen with PC controls or the hand panel. It may start you below the floor or facing the wrong direction; adjust your position and view angle after entering.
