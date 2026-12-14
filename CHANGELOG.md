@@ -1,5 +1,9 @@
 # SONGforPRISM VR runtime changelog
 
+## 0.1.16 — 2026-12-14
+
+- Show the Live camera position follow toggle on the right stick in all three controller diagrams.
+
 ## 0.1.15 — 2026-12-14
 
 - Click the right stick during Live to follow the game camera’s position. Click again to stay at the current position. Both modes retain head tracking and manual navigation.
