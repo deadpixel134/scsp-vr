@@ -8,7 +8,7 @@ namespace Doorstop;
 internal sealed partial class MainThreadSampler
 {
     private readonly ContactSettings _contact = VrSettingsRuntime.Current.Contact;
-    private readonly List<HeadTarget> _heads = new();
+    private readonly List<ContactTarget> _contactTargets = new();
     private readonly Dictionary<string, IntPtr> _transformCalls = new();
     private readonly ContactLatch _contactLatch = new();
     private long _motionStamp;
@@ -18,14 +18,22 @@ internal sealed partial class MainThreadSampler
 
     private readonly record struct LocalPose(Vector3 Position, Quaternion Rotation, Vector3 Scale);
 
-    private sealed class HeadTarget
+    private enum ContactPart { Head, Chest, Thigh, Pelvis }
+
+    private readonly record struct ContactSample(bool Changed, Vector3 Xr, Vector3 Pivot, int Tracked, float Radius);
+
+    private sealed class ContactTarget
     {
-        public IntPtr Bone;
-        public nuint Handle;
+        public IntPtr Bone, End;
+        public nuint Handle, EndHandle;
+        public ContactPart Part;
+        public string Name = "";
+        public float MotionWeight;
         public int Index;
         public readonly ContactMotion Motion = new();
         public LocalPose Original, Written;
-        public bool Applied;
+        public bool Applied, Live;
+        public ContactSample? PendingLog;
         public int Mask;
     }
 
@@ -47,11 +55,11 @@ internal sealed partial class MainThreadSampler
             {
                 if (_contactActive)
                 {
-                    foreach (HeadTarget head in _heads)
+                    foreach (ContactTarget target in _contactTargets)
                     {
-                        RestoreHead(core, head);
-                        head.Motion.Reset();
-                        head.Mask = 0;
+                        RestoreContactMotion(core, target);
+                        target.Motion.Reset();
+                        target.Mask = 0;
                     }
                     for (int i = 0; i < _markers.Length; i++) SetMarker(core, i, null, scale, false);
                 }
@@ -65,8 +73,8 @@ internal sealed partial class MainThreadSampler
             _contactTick = now;
             if (now >= _scanAfter)
             {
-                FindHeads(core);
-                _scanAfter = now + (_heads.Count == 0 ? 1000 : 4000);
+                FindContactTargets(core);
+                _scanAfter = now + (_contactTargets.Count == 0 ? 1000 : 4000);
             }
 
             Vector3 origin = (UnboxContact<Vector3>(left) + UnboxContact<Vector3>(right)) * .5f;
@@ -76,39 +84,60 @@ internal sealed partial class MainThreadSampler
             Vector3? l = World(frame.Left), r = World(frame.Right);
             bool sample = RuntimeProbe.LoggingEnabled && _contact.ShowLocations && now >= _nextSample;
             if (sample) _nextSample = now + 80;
-            int mask = 0, live = 0;
-            foreach (var head in _heads)
+            // Measure every target against the animated pose before applying any
+            // offsets. In particular, Hips is an ancestor of the other targets.
+            foreach (var target in _contactTargets)
             {
-                if (!IsUnityObjectAlive(core, head.Bone)) continue;
-                RestoreHead(core, head);
-                IntPtr go = InvokeInstanceObject(core, "UnityEngine", "Component", "get_gameObject", head.Bone);
-                if (!InvokeInstanceBool(core, "UnityEngine", "GameObject", "get_activeInHierarchy", go)) continue;
-                live++;
-                Vector3 pivot = ReadContact<Vector3>(core, head.Bone, "get_position");
-                // The shared Head pivot is at the base of the skull. Move the
-                // sphere up to cover the face and crown, not the neck.
-                Vector3 center = pivot + Vector3.UnitY * .085f;
-                int hit = ContactMotion.Measure(center, .125f + .035f * scale, l, r, out Vector3 push);
-                mask |= hit;
-                bool changed = head.Mask != hit;
-                head.Mask = hit;
-                bool moving = head.Motion.Moving;
-                if (_contact.MotionEnabled && (hit != 0 || moving))
+                RestoreContactMotion(core, target);
+                target.Live = false;
+            }
+            int mask = 0, live = 0;
+            foreach (var target in _contactTargets)
+            {
+                if (!IsUnityObjectAlive(core, target.Bone) ||
+                    (target.End != IntPtr.Zero && !IsUnityObjectAlive(core, target.End))) continue;
+                IntPtr go = InvokeInstanceObject(core, "UnityEngine", "Component", "get_gameObject", target.Bone);
+                if (!InvokeInstanceBool(core, "UnityEngine", "GameObject", "get_activeInHierarchy", go))
                 {
-                    head.Motion.Step(push, _contact.Head, dt);
-                    if (head.Motion.Moving) ApplyHead(core, head);
+                    target.Motion.Reset();
+                    target.Mask = 0;
+                    continue;
                 }
-                if (RuntimeProbe.LoggingEnabled && (changed || sample || (moving && !head.Motion.Moving)))
+
+                target.Live = true;
+                live++;
+                Vector3 pivot = ReadContact<Vector3>(core, target.Bone, "get_position");
+                (Vector3 center, float radius, ContactResponse profile) = ContactGeometry(core, target, pivot, scale);
+                int hit = ContactMotion.Measure(center, radius, l, r, out Vector3 push);
+                mask |= hit;
+                bool changed = target.Mask != hit;
+                target.Mask = hit;
+                bool moving = target.Motion.Moving;
+                if (_contact.MotionEnabled && (hit != 0 || moving)) target.Motion.Step(push, profile, dt);
+
+                if (RuntimeProbe.LoggingEnabled && (changed || sample || (moving && !target.Motion.Moving)))
                 {
-                    Vector3 target = Vector3.Transform(center - origin, Quaternion.Inverse(view)) / scale;
-                    Vector3 actual = ReadContact<Vector3>(core, head.Bone, "get_position");
-                    Vector3 local = ReadContact<Vector3>(core, head.Bone, "get_localPosition");
-                    Vector3 basis = head.Applied ? head.Original.Position : local;
-                    ContactLog(changed ? "edge" : "sample", FormattableString.Invariant(
-                        $"tick={now};node={head.Index};mask={hit};tracked={frame.Tracked};target={target.X:F5},{target.Y:F5},{-target.Z:F5};eye={origin.X:F5},{origin.Y:F5},{origin.Z:F5};scale={scale:F4};base={basis.X:F6},{basis.Y:F6},{basis.Z:F6};local={local.X:F6},{local.Y:F6},{local.Z:F6};delta={(actual-pivot).Length():F7};frame={_lastStereoPumpFrameCount}"));
+                    Vector3 xr = Vector3.Transform(center - origin, Quaternion.Inverse(view)) / scale;
+                    target.PendingLog = new(changed, xr, pivot, frame.Tracked, radius);
                 }
             }
-            if (live < _heads.Count) _scanAfter = Math.Min(_scanAfter, now + 500);
+
+            // Apply Hips last so child bone writes use the original animated
+            // parent transform. Their local offsets then move with the pelvis.
+            foreach (var target in _contactTargets)
+            {
+                if (_contact.MotionEnabled && target.Live && target.Motion.Moving) ApplyContactMotion(core, target);
+                if (target.PendingLog is { } entry)
+                {
+                    target.PendingLog = null;
+                    Vector3 actual = ReadContact<Vector3>(core, target.Bone, "get_position");
+                    Vector3 local = ReadContact<Vector3>(core, target.Bone, "get_localPosition");
+                    Vector3 basis = target.Applied ? target.Original.Position : local;
+                    ContactLog(entry.Changed ? "edge" : "sample", FormattableString.Invariant(
+                        $"tick={now};node={target.Index};bone={target.Name};part={target.Part};mask={target.Mask};tracked={entry.Tracked};target={entry.Xr.X:F5},{entry.Xr.Y:F5},{-entry.Xr.Z:F5};eye={origin.X:F5},{origin.Y:F5},{origin.Z:F5};scale={scale:F4};radius={entry.Radius:F5};base={basis.X:F6},{basis.Y:F6},{basis.Z:F6};local={local.X:F6},{local.Y:F6},{local.Z:F6};delta={(actual-entry.Pivot).Length():F7};frame={_lastStereoPumpFrameCount}"));
+                }
+            }
+            if (live < _contactTargets.Count) _scanAfter = Math.Min(_scanAfter, now + 500);
             int entered = live > 0 ? _contactLatch.Update(mask, frame.Tracked) : 0;
             if (entered != 0 && _contact.HapticsEnabled) ContactInput.Pulse(entered);
             if (_contact.ShowLocations)
@@ -125,36 +154,105 @@ internal sealed partial class MainThreadSampler
         }
     }
 
-    // Discover only common skin transforms. Never use model IDs, outfit names
-    // or paths. Multiple visible meshes can reference the same head.
-    private void FindHeads(IntPtr core)
+    private (Vector3 Center, float Radius, ContactResponse Profile) ContactGeometry(
+        IntPtr core, ContactTarget target, Vector3 pivot, float scale)
+    {
+        if (target.Part == ContactPart.Head)
+            return (pivot + Vector3.UnitY * .085f, .125f + .035f * scale, _contact.Head);
+        if (target.Part == ContactPart.Pelvis)
+            return (pivot, .090f + .018f * scale, _contact.Pelvis);
+
+        Vector3 end = ReadContact<Vector3>(core, target.End, "get_position");
+        return target.Part == ContactPart.Chest
+            ? (end, .060f + .018f * scale, _contact.Chest)
+            : (Vector3.Lerp(pivot, end, .36f), .074f + .018f * scale, _contact.Thighs);
+    }
+
+    // Use visible skin transforms and match parent links within each rig.
+    // Outfits can share the same transforms, so each pointer is scanned once.
+    private void FindContactTargets(IntPtr core)
     {
         var skins = FindClass(core, "UnityEngine", "SkinnedMeshRenderer");
         var visible = FindMethod(core, "UnityEngine", "Renderer", "get_isVisible");
         var bones = FindMethod(skins, "get_bones");
-        HashSet<IntPtr> found = new();
         HashSet<IntPtr> seen = new();
+        Dictionary<IntPtr, string> names = new();
+        Dictionary<(IntPtr, string), IntPtr> children = new();
         foreach (IntPtr skin in FindObjectsOfTypeAll(core, skins, 32768))
         {
             if (!UnboxContact<bool>(Invoke(visible, skin))) continue;
             foreach (IntPtr bone in ReadObjectArray(Invoke(bones, skin), 2048))
             {
-                if (!seen.Add(bone)) continue;
-                if (InvokeInstanceString(core, "UnityEngine", "Object", "get_name", bone) == "Head")
-                    found.Add(bone);
+                if (!seen.Add(bone) || !IsUnityObjectAlive(core, bone)) continue;
+                string? name = InvokeInstanceString(core, "UnityEngine", "Object", "get_name", bone);
+                if (name == "Head")
+                    names.Add(bone, name);
+                else if (_contact.BodyEnabled && name is
+                    "Spine2" or "Hips" or "OPAI_L0" or "OPAI_R0" or "OPAI_L1" or "OPAI_R1"
+                    or "LeftUpLeg" or "RightUpLeg" or "LeftLeg" or "RightLeg")
+                {
+                    names.Add(bone, name);
+                    var parent = Invoke(TransformMethod(core, "get_parent"), bone);
+                    children.TryAdd((parent, name), bone);
+                }
             }
         }
-        for (int i = _heads.Count - 1; i >= 0; i--)
+
+        Dictionary<IntPtr, (ContactPart Part, string Name, IntPtr End, float Weight)> found = new();
+        foreach (var (bone, name) in names)
         {
-            HeadTarget old = _heads[i];
-            if (found.Remove(old.Bone)) continue;
-            RestoreHead(core, old);
-            FreeGcHandle(ref old.Handle);
-            _heads.RemoveAt(i);
+            if (name == "Head") found.Add(bone, (ContactPart.Head, name, IntPtr.Zero, 1));
+            else if (name == "Spine2")
+            {
+                AddChain(bone, "OPAI_L0", "OPAI_L1", ContactPart.Chest, .85f);
+                AddChain(bone, "OPAI_R0", "OPAI_R1", ContactPart.Chest, .85f);
+            }
+            else if (name == "Hips")
+            {
+                bool left = AddChain(bone, "LeftUpLeg", "LeftLeg", ContactPart.Thigh, .30f);
+                bool right = AddChain(bone, "RightUpLeg", "RightLeg", ContactPart.Thigh, .30f);
+                if (left || right) found.Add(bone, (ContactPart.Pelvis, name, IntPtr.Zero, .18f));
+            }
         }
-        foreach (IntPtr bone in found)
-            _heads.Add(new HeadTarget { Bone = bone, Index = ++_contactSerial, Handle = RootObject(bone, "contact head") });
-        ContactLog("targets", $"heads={_heads.Count};scanMs={Environment.TickCount64 - _contactTick}");
+
+        bool AddChain(IntPtr parent, string rootName, string endName, ContactPart part, float weight)
+        {
+            if (!children.TryGetValue((parent, rootName), out var root) ||
+                !children.TryGetValue((root, endName), out var end)) return false;
+            found.Add(root, (part, rootName, end, weight));
+            return true;
+        }
+
+        for (int i = _contactTargets.Count - 1; i >= 0; i--)
+        {
+            ContactTarget old = _contactTargets[i];
+            if (found.TryGetValue(old.Bone, out var match) && old.End == match.End)
+            {
+                found.Remove(old.Bone);
+                continue;
+            }
+            RestoreContactMotion(core, old);
+            FreeGcHandle(ref old.Handle);
+            FreeGcHandle(ref old.EndHandle);
+            _contactTargets.RemoveAt(i);
+        }
+        foreach (var (bone, match) in found)
+        {
+            ContactTarget target = new()
+            {
+                Bone = bone, End = match.End, Index = ++_contactSerial, Part = match.Part,
+                Name = match.Name, MotionWeight = match.Weight
+            };
+            // Register before acquiring handles so ResetContact owns partial acquisitions.
+            _contactTargets.Add(target);
+            target.Handle = RootObject(bone, "contact bone");
+            if (target.End != IntPtr.Zero) target.EndHandle = RootObject(target.End, "contact endpoint");
+        }
+        _contactTargets.Sort((a, b) => a.Part.CompareTo(b.Part));
+        ContactLog("targets", $"heads={_contactTargets.Count(t => t.Part == ContactPart.Head)};" +
+            $"chest={_contactTargets.Count(t => t.Part == ContactPart.Chest)};" +
+            $"thighs={_contactTargets.Count(t => t.Part == ContactPart.Thigh)};" +
+            $"pelvis={_contactTargets.Count(t => t.Part == ContactPart.Pelvis)};scanMs={Environment.TickCount64 - _contactTick}");
     }
 
     private LocalPose ReadLocal(IntPtr core, IntPtr bone) => new(
@@ -162,50 +260,53 @@ internal sealed partial class MainThreadSampler
         ReadContact<Quaternion>(core, bone, "get_localRotation"),
         ReadContact<Vector3>(core, bone, "get_localScale"));
 
-    private void ApplyHead(IntPtr core, HeadTarget head)
+    private void ApplyContactMotion(IntPtr core, ContactTarget target)
     {
-        IntPtr bone = head.Bone;
+        IntPtr bone = target.Bone;
         IntPtr parent = Invoke(TransformMethod(core, "get_parent"), bone);
         if (parent == IntPtr.Zero) return;
-        var motion = head.Motion;
+        var motion = target.Motion;
+        float weight = target.MotionWeight;
         Vector3 position = ReadContact<Vector3>(core, bone, "get_position");
         var parentRotation = ReadContact<Quaternion>(core, parent, "get_rotation");
-        Quaternion tilt = Quaternion.Inverse(parentRotation) * motion.Rotation * parentRotation;
+        Quaternion tilt = Quaternion.Inverse(parentRotation) *
+            Quaternion.Slerp(Quaternion.Identity, motion.Rotation, weight) * parentRotation;
         LocalPose basis = ReadLocal(core, bone);
-        head.Original = basis;
-        CallContactValue(TransformMethod(core, "set_position", 1), bone, position + motion.Offset);
-        head.Written = new(ReadContact<Vector3>(core, bone, "get_localPosition"),
-            Quaternion.Normalize(tilt * basis.Rotation), basis.Scale * motion.Scale);
-        head.Applied = true;
-        CallContactValue(TransformMethod(core, "set_localRotation", 1), bone, head.Written.Rotation);
-        CallContactValue(TransformMethod(core, "set_localScale", 1), bone, head.Written.Scale);
+        target.Original = basis;
+        CallContactValue(TransformMethod(core, "set_position", 1), bone, position + motion.Offset * weight);
+        target.Written = new(ReadContact<Vector3>(core, bone, "get_localPosition"),
+            Quaternion.Normalize(tilt * basis.Rotation), basis.Scale * Vector3.Lerp(Vector3.One, motion.Scale, weight));
+        target.Applied = true;
+        CallContactValue(TransformMethod(core, "set_localRotation", 1), bone, target.Written.Rotation);
+        CallContactValue(TransformMethod(core, "set_localScale", 1), bone, target.Written.Scale);
     }
 
     // Restore each channel only if the game hasn't animated it since our write.
-    private void RestoreHead(IntPtr core, HeadTarget head)
+    private void RestoreContactMotion(IntPtr core, ContactTarget target)
     {
-        if (!head.Applied || !IsUnityObjectAlive(core, head.Bone)) return;
-        LocalPose current = ReadLocal(core, head.Bone);
-        if (current.Position == head.Written.Position)
-            CallContactValue(TransformMethod(core, "set_localPosition", 1), head.Bone, head.Original.Position);
-        if (Math.Abs(Quaternion.Dot(current.Rotation, head.Written.Rotation)) >= .999999f)
-            CallContactValue(TransformMethod(core, "set_localRotation", 1), head.Bone, head.Original.Rotation);
-        if (current.Scale == head.Written.Scale)
-            CallContactValue(TransformMethod(core, "set_localScale", 1), head.Bone, head.Original.Scale);
-        head.Applied = false;
+        if (!target.Applied || !IsUnityObjectAlive(core, target.Bone)) return;
+        LocalPose current = ReadLocal(core, target.Bone);
+        if (current.Position == target.Written.Position)
+            CallContactValue(TransformMethod(core, "set_localPosition", 1), target.Bone, target.Original.Position);
+        if (Math.Abs(Quaternion.Dot(current.Rotation, target.Written.Rotation)) >= .999999f)
+            CallContactValue(TransformMethod(core, "set_localRotation", 1), target.Bone, target.Original.Rotation);
+        if (current.Scale == target.Written.Scale)
+            CallContactValue(TransformMethod(core, "set_localScale", 1), target.Bone, target.Original.Scale);
+        target.Applied = false;
     }
 
     private void ResetContact(IntPtr core)
     {
         if (!_contactActive) return;
-        ContactLog("retiring", $"heads={_heads.Count}");
-        foreach (HeadTarget head in _heads)
+        ContactLog("retiring", $"targets={_contactTargets.Count}");
+        foreach (ContactTarget target in _contactTargets)
         {
-            try { RestoreHead(core, head); }
+            try { RestoreContactMotion(core, target); }
             catch (Exception e) { ContactLog("restore-error", e.Message); }
-            FreeGcHandle(ref head.Handle);
+            FreeGcHandle(ref target.Handle);
+            FreeGcHandle(ref target.EndHandle);
         }
-        _heads.Clear();
+        _contactTargets.Clear();
         foreach (var marker in _markers) ReleaseMarker(core, marker);
         _markerFailed = _contactActive = false;
         _scanAfter = 0;

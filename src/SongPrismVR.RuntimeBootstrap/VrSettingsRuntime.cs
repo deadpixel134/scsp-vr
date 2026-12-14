@@ -54,7 +54,7 @@ internal static class VrSettingsRuntime
                 Architecture = RuntimeInformation.ProcessArchitecture.ToString(),
                 Reason =
                     $"source={source};schema={_current.SchemaVersion};enabled={_current.Runtime.Enabled};" +
-                    $"contact={_current.Contact.Enabled};contactMotion={_current.Contact.MotionEnabled};" +
+                    $"contact={_current.Contact.Enabled};contactBody={_current.Contact.BodyEnabled};contactMotion={_current.Contact.MotionEnabled};" +
                     $"contactMarkers={_current.Contact.ShowLocations};contactHaptics={_current.Contact.HapticsEnabled};" +
                     $"panelHand={_current.Panel.PanelHand};pointerHand={_current.Panel.PointerHand};" +
                     $"viewerFacing={_current.Panel.ViewerFacing};eyeScale={_current.Render.EyeRenderScale:R};" +

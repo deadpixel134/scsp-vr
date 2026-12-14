@@ -8,11 +8,12 @@ internal sealed partial class MainForm
 {
     private readonly TabPage _contactTab = new() { Tag = "TabContact", AutoScroll = true };
     private readonly CheckBox _contact = TaggedCheckBox("ContactEnable");
+    private readonly CheckBox _body = TaggedCheckBox("ContactBodyEnable");
     private readonly CheckBox _markers = TaggedCheckBox("ContactMarkers");
     private readonly CheckBox _vibration = TaggedCheckBox("ContactVibration");
     private readonly CheckBox _motion = TaggedCheckBox("ContactMotion");
     private readonly TextBox _amplitude = new(), _milliseconds = new();
-    private readonly ResponseEditor _head = new();
+    private readonly ResponseEditor _head = new(), _chest = new(), _thighs = new(), _pelvis = new();
 
     private sealed class ResponseEditor
     {
@@ -60,11 +61,15 @@ internal sealed partial class MainForm
     {
         var grid = Grid();
         AddRow(grid, "TabContact", Flow(_contact, _motion, _markers));
+        AddRow(grid, "ContactBodyParts", _body);
         AddRow(grid, "ContactHaptic", _vibration);
         AddRow(grid, "ContactPower", _amplitude);
         AddRow(grid, "ContactTime", _milliseconds);
         TabControl regions = new() { Dock = DockStyle.Top, Height = 288 };
         regions.TabPages.Add(_head.Build("ContactHead"));
+        regions.TabPages.Add(_chest.Build("ContactChest"));
+        regions.TabPages.Add(_thighs.Build("ContactThighs"));
+        regions.TabPages.Add(_pelvis.Build("ContactPelvis"));
         _contactTab.Controls.Add(regions);
         _contactTab.Controls.Add(grid);
         tabs.TabPages.Add(_contactTab);
@@ -97,7 +102,11 @@ internal sealed partial class MainForm
         _motion.Checked = value.MotionEnabled;
         _amplitude.Text = FormatNumber(value.HapticStrengthPercent);
         _milliseconds.Text = FormatNumber(value.HapticDurationMs);
+        _body.Checked = value.BodyEnabled;
         _head.Apply(value.Head);
+        _chest.Apply(value.Chest);
+        _thighs.Apply(value.Thighs);
+        _pelvis.Apply(value.Pelvis);
     }
 
     private ContactSettings ReadContact()
@@ -111,7 +120,11 @@ internal sealed partial class MainForm
             HapticsEnabled = _vibration.Checked,
             HapticStrengthPercent = ReadNumber(_amplitude),
             HapticDurationMs = ReadNumber(_milliseconds),
-            Head = _head.Read()
+            BodyEnabled = _body.Checked,
+            Head = _head.Read(),
+            Chest = _chest.Read(),
+            Thighs = _thighs.Read(),
+            Pelvis = _pelvis.Read()
         };
         if (!value.IsValid()) throw new InvalidDataException(UiText.Get("ContactInvalid"));
         return value;
