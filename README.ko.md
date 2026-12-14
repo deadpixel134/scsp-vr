@@ -10,6 +10,8 @@
 
 [릴리스 다운로드](https://github.com/deadpixel134/scsp-vr/releases) · [자세한 설치 안내](docs/ko/INSTALLATION.md) · [자세한 조작 안내](docs/ko/USAGE.md) · [문제 보고](https://github.com/deadpixel134/scsp-vr/issues)
 
+인스톨러와 설정 앱은 처음 실행할 때 Windows 표시 언어를 사용합니다. 지원하지 않는 언어는 영어로 표시합니다. 직접 고른 언어는 이 모드에만 저장되며 업데이트 후에도 유지됩니다.
+
 ## 준비물과 지원 환경
 
 - Windows x64와 정상 실행되는 Song for Prism **DMM PC판**. Steam·모바일판은 지원하지 않습니다.

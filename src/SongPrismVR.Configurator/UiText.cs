@@ -1,14 +1,10 @@
+using SongPrismVR.Management;
 using System.Globalization;
 using SongPrismVR.Core;
 
 namespace SongPrismVR.Configurator;
 
-internal enum UiLanguage
-{
-    Korean,
-    English,
-    Japanese
-}
+internal enum UiLanguage { Korean, English, Japanese }
 
 internal static class UiText
 {
@@ -25,7 +21,7 @@ internal static class UiText
     public static void Initialize()
     {
         ValidateResources();
-        CurrentLanguage = LoadLanguage();
+        CurrentLanguage = (UiLanguage)VrUiPreferences.Load();
     }
 
     public static string Get(string key)
@@ -43,18 +39,7 @@ internal static class UiText
     public static void SetLanguage(UiLanguage language)
     {
         CurrentLanguage = language;
-        try
-        {
-            string directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SongPrismVR");
-            Directory.CreateDirectory(directory);
-            File.WriteAllText(Path.Combine(directory, "ui-language.txt"), Code(language));
-        }
-        catch
-        {
-            // Language switching still works for this process if preference persistence fails.
-        }
+        VrUiPreferences.TrySave((VrUiLanguage)language);
     }
 
     public static string Choice(VrHand value) => Get(value switch
@@ -94,52 +79,6 @@ internal static class UiText
         VrVisualEffectModes.Manual => "ChoiceVfxManual",
         _ => throw new ArgumentOutOfRangeException(nameof(value))
     });
-
-    private static UiLanguage LoadLanguage()
-    {
-        try
-        {
-            string directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "SongPrismVR");
-            string path = Path.Combine(directory, "ui-language.txt");
-            if (!File.Exists(path))
-            {
-                path = Path.Combine(directory, "configurator-language.txt");
-            }
-            if (File.Exists(path))
-            {
-                return Parse(File.ReadAllText(path).Trim());
-            }
-        }
-        catch
-        {
-            // Fall back to the Windows UI culture.
-        }
-
-        return CultureInfo.CurrentUICulture.TwoLetterISOLanguageName switch
-        {
-            "ja" => UiLanguage.Japanese,
-            "en" => UiLanguage.English,
-            _ => UiLanguage.Korean
-        };
-    }
-
-    private static UiLanguage Parse(string value) => value.ToLowerInvariant() switch
-    {
-        "ko" => UiLanguage.Korean,
-        "en" => UiLanguage.English,
-        "ja" => UiLanguage.Japanese,
-        _ => UiLanguage.Korean
-    };
-
-    private static string Code(UiLanguage language) => language switch
-    {
-        UiLanguage.Korean => "ko",
-        UiLanguage.English => "en",
-        UiLanguage.Japanese => "ja",
-        _ => "ko"
-    };
 
     private static void ValidateResources()
     {
